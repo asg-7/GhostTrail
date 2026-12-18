@@ -28,7 +28,7 @@ export default function AboutPage() {
 
         <section className="gt2-about-section">
           <div>
-            <p className="gt2-eyebrow">01 / SOURCES</p>
+            <p className="gt2-eyebrow">SOURCES</p>
             <h2>Where the evidence comes from</h2>
           </div>
           <div className="gt2-about-copy">
@@ -63,7 +63,7 @@ export default function AboutPage() {
 
         <section className="gt2-about-section">
           <div>
-            <p className="gt2-eyebrow">02 / BOUNDARIES</p>
+            <p className="gt2-eyebrow">BOUNDARIES</p>
             <h2>What GhostTrail does not do</h2>
           </div>
           <div className="gt2-about-copy">
@@ -82,7 +82,7 @@ export default function AboutPage() {
 
         <section className="gt2-about-section">
           <div>
-            <p className="gt2-eyebrow">03 / INTERPRETATION</p>
+            <p className="gt2-eyebrow">INTERPRETATION</p>
             <h2>How to read the results</h2>
           </div>
           <div className="gt2-about-copy">
@@ -122,7 +122,7 @@ export default function AboutPage() {
 
         <section className="gt2-about-contact">
           <div>
-            <p className="gt2-eyebrow">04 / CONTACT & SOURCE</p>
+            <p className="gt2-eyebrow">CONTACT & SOURCE</p>
             <h2>Corrections and requests</h2>
             <p>
               For takedown, correction or domain-blocklist requests, use the configured contact
