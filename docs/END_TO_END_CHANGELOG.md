@@ -108,14 +108,14 @@ Status meanings:
 |---|---|---|---|
 | UI1 | P0 | PARTIAL — unverified | A shared editorial direction is now applied to landing, methodology, explorer and comparison shells, plus node/share overlays. Full route-by-route visual and responsive QA remains open. |
 | UI2 | P1 | PARTIAL — unverified | Explorer now prioritises domain footprint groups, year controls, archive preview and Historical paths with reduced nested chrome. Final data freshness/provenance hierarchy and browser QA remain open. |
-| UI3 | P1 | PARTIAL — unverified | Compare handles identical domains, uses the common year axis, and shares the selected year. Full independent partial-state and visual alignment review remains open. |
+| UI3 | P1 | PARTIAL — unverified | Compare uses a shared year axis, guards identical domains, and now distinguishes loading/unavailable counts from real zero values on each side. Per-domain footprint/archive panels retain independent source states. Full browser alignment QA remains open. |
 | UI4 | P0 | PARTIAL — unverified | Direct versus inferred certificate evidence is exposed; root details label inferred dates; heuristic reasons and checked timestamps are visible; health API distinguishes configured cache mode and persistence. Full stale/unknown/error-state audit remains open. |
 | UI5 | P1 | IMPLEMENTED — unverified | Removed the placeholder hello@ghosttrail.example address. A real NEXT_PUBLIC_CONTACT_EMAIL is shown only when configured; otherwise the About page links to the repository issue tracker. |
 | UI6 | P1 | IMPLEMENTED — unverified | Removed decorative icon clusters and redundant glyphs from search, footprint filters/table, node details, timeline playback, Wayback preview, header actions, stack/security details, banners and share controls. Text labels now carry status and action meaning; iconography is no longer used as filler. |
-| UI7 | P0 | IMPLEMENTED — unverified | Replaced the generic landing page with a product-led editorial page: clear promise, prominent domain search, true public evidence sources and passive-use boundary. Removed illustrative network/timeline/graveyard diagrams and decorative particle canvas. |
+| UI7 | P0 | IMPLEMENTED — unverified | Rebuilt and expanded the landing page into distinct product-led sections: domain search, public evidence sources, certificate footprint, shared timeline, historical paths, comparison and evidence limits. Removed schematic/demo artwork and fabricated scan metrics. Responsive visual QA remains open. |
 | UI8 | P0 | IMPLEMENTED — unverified | Replaced the force-directed canvas with a deterministic category-organised footprint map. Hostnames are readable rows grouped by public-facing, internal/staging, infrastructure, no-longer-resolving and unclassified; groups expand on demand and table view remains available. Removed physics settling, glow, floating nodes and continuous ghost pulse. |
 | UI9 | P0 | IMPLEMENTED — unverified | Rebuilt the historical-page list as a compact index with path, first archived date, current state, check date, and explicit preview/archive actions. Filters and sort are quieter; first eight entries are shown initially with “show all” for the rest. |
-| UI10 | P1 | PARTIAL — unverified | Reduced nested cards and badge-heavy treatment on landing and Historical paths; grouped footprint uses plain rows. Remaining explorer and compare panels require visual review for redundant borders and density. |
+| UI10 | P1 | PARTIAL — unverified | Removed card-heavy landing art, converted Historical paths to a compact list, simplified footprint categories and reduced nested chrome in compare/methodology. Explorer and compare still need visual density review in a real browser. |
 | UI11 | P1 | PARTIAL — unverified | Added a consistent editorial type/spacing system and deliberate mobile breakpoints to landing and methodology; shared shells now use the same tokens. Remaining route typography and viewport QA are open. |
 
 ### 4.4 Performance and loading
@@ -123,11 +123,11 @@ Status meanings:
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
 | P1 | P0 | PLANNED — blocked on runtime baseline | Capture cold/warm timing for source requests, time to first useful result, graph render and Wayback replay before asserting performance gains. Runtime/browser measurement has not been available in this editing session. |
-| P2 | P0 | PARTIAL — existing architecture | useScan already issues independent React Query requests for certificates, Wayback timeline and headers with separate retry/cache state. Validate progressive rendering and error isolation in the browser and add timing instrumentation before marking complete. |
+| P2 | P0 | PARTIAL — unverified | Certificate, Wayback timeline and header requests remain independent React Query queries. Within the timeline API, the Wayback snapshot and historical-path CDX requests now start concurrently so one does not wait for the other. Browser verification of progressive rendering/error isolation remains open. |
 | P3 | P0 | IMPLEMENTED — unverified | Removed react-force-graph/D3 simulation from the explorer footprint. The default map uses stable category groups, capped initial rows and explicit expansion; table view retains the loaded records. |
 | P4 | P0 | IMPLEMENTED — unverified | Wayback preview now presents capture metadata first and mounts a single sandboxed iframe only after the visitor chooses “Load archived page” or selects a historical-path preview. |
 | P5 | P1 | IMPLEMENTED — unverified | Removed automatic neighbour replay prefetch entirely. No preload links are inserted during year changes. Reconsider only after real performance measurements. |
-| P6 | P1 | PARTIAL — unverified | Initial footprint rendering is bounded by category expansion and timeline live-page checks are capped at 12 (from 30). A complete large-payload and re-render audit remains open. |
+| P6 | P1 | PARTIAL — unverified | Removed force-graph physics and bounded the initially rendered footprint by category expansion. Historical-path liveness checks are reduced from 30 to 12, while the UI initially presents eight. A full large-payload/re-render audit remains open. |
 | P7 | P1 | IMPLEMENTED — unverified | Removed the fabricated cold-start percentage and unsupported “free host sleeps” assertion. UI now says sources may respond at different times and leaves already available partial results usable. |
 
 ### 4.5 Reliability, privacy and release readiness
@@ -145,7 +145,7 @@ Status meanings:
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
 | V1 | P1 | PARTIAL — unverified | Motion is restrained to short control/hover feedback; reduced-motion styles disable it. No new scroll-driven signature interaction was added because the priority is removing visual noise, not adding animation. Browser review remains open. |
-| V2 | P2 | PARTIAL — unverified | Deleted the unused AmbientDots particle canvas and removed the obsolete prior landing-page CSS. Confirm the old force-graph dependencies are no longer referenced and remove stale package dependencies during lockfile verification. |
+| V2 | P2 | IMPLEMENTED — unverified | Deleted AmbientDots, removed the old landing CSS, replaced the force graph and share-card simulations, and removed react-force-graph-2d, d3-force and @types/d3-force from the manifest and pruned lockfile. |
 | V3 | P2 | PARTIAL — unverified | Rewrote README and architecture documentation to match the current implementation and limitations. Verified screenshots and a walkthrough remain intentionally pending until browser QA. |
 | V4 | P0 | PLANNED | Require visual review of the actual running product. Review 375px, 768px, 1280px and 1920px widths, plus keyboard navigation and 200% zoom. Check every major scroll state on the landing page, not only the first viewport. Fix visual regressions before marking a route complete. |
 
@@ -275,7 +275,16 @@ GhostTrail is ready to present only when all of the following are true:
 - **UX6 / UI9:** renamed Graveyard to Historical paths and rebuilt its content as a compact index.
 - **P4 / P5:** Wayback iframe is single-instance and demand-loaded; automatic neighbour prefetch is removed.
 - **CI:** the workflow was changed to run on pushes to all branches, but GitHub has returned no Actions runs or status checks for the current head. No test suite is claimed to pass.
-- **Browser QA:** no full interactive browser run has been completed against the branch. Review at 375px, 768px, 1280px and 1920px remains a release gate. The currently live Vercel deployment is not yet the redesigned branch.
+- **Browser QA:** no full interactive browser run has been completed against the branch. Review at 375px, 768px, 1280px and 1920px remains a release gate. The live Vercel site is not this draft branch until it is merged and deployed. The currently live Vercel deployment is not yet the redesigned branch.
 - **PR:** #1 remains a draft; do not merge until the release gates above are satisfied.
 
-**Implementation update (19 December 2026):** C1–C5 and the core footprint, archive, loading, landing, icon, modal, privacy and rate-limit changes are committed to the working branch. The current work remains **unverified** until CI and browser QA run successfully. Do not merge or describe the live site as updated before the draft PR is merged and deployed.
+**Implementation update (19 December 2026):** C1–C5 and the core footprint, archive, loading, landing, icon, modal, privacy, rate-limit and compare-state changes are committed to the working branch. The current work remains **unverified** until CI and browser QA run successfully. Do not merge or describe the live site as updated before the draft PR is merged and deployed.
+
+
+### Additional implementation notes
+
+- Wayback snapshot and historical-path CDX requests now run concurrently; a regression test uses a synchronization barrier to prove both have started before either resolves.
+- Compare bars report loading or unavailable per domain instead of displaying an artificial zero while one source is pending or failed.
+- The landing page was expanded into distinct evidence, footprint, timeline, archive, comparison and limits sections without fabricated sample metrics.
+- The force-graph packages were removed from both package.json and the pruned package-lock dependency tree. The lockfile dependency roots were checked against the manifest; npm install/build remains unexecuted.
+- The Superdesign CLI preflight was attempted with npx but timed out because the package registry could not be reached in this environment. The design references informed the manual implementation; the CLI itself was not run.
