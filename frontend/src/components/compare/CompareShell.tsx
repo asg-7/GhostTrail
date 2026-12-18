@@ -169,7 +169,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               initialValue={domainA}
               compact
               placeholder="swiggy.com"
-              buttonLabel="Set A"
+              buttonLabel="Load A"
               ariaLabel="Domain A"
               onSubmitDomain={(nextA) => navigateCompare(nextA, domainB)}
             />
@@ -177,7 +177,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               initialValue={domainB}
               compact
               placeholder="zomato.com"
-              buttonLabel="Set B"
+              buttonLabel="Load B"
               ariaLabel="Domain B"
               onSubmitDomain={(nextB) => navigateCompare(domainA, nextB)}
             />
@@ -222,7 +222,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
             <div className="pt-2">
               <Link href="/compare?a=swiggy.com&b=zomato.com">
                 <Button variant="primary" size="md">
-                  Try swiggy.com vs zomato.com
+                  Compare swiggy.com vs zomato.com
                 </Button>
               </Link>
             </div>

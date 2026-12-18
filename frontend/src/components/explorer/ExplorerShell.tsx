@@ -172,15 +172,15 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
               className="min-h-11 lg:min-h-9"
               disabled={!certs.data && !timeline.data}
               onClick={() => setShareOpen(true)}
-              aria-label="Share trace"
+              aria-label="Share card"
             >
               <Share2 className="h-4 w-4 text-[var(--signal)]" aria-hidden="true" />
-              <span>Share</span>
+              <span>Share card</span>
             </Button>
             <Link href={`/compare?a=${encodeURIComponent(domain)}`}>
               <Button variant="secondary" size="sm" className="min-h-11 lg:min-h-9">
                 <ArrowLeftRight className="h-4 w-4 text-[var(--relic)]" aria-hidden="true" />
-                <span>Compare</span>
+                <span>Compare rival</span>
               </Button>
             </Link>
           </div>

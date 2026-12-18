@@ -5,7 +5,7 @@ import { ShareCard } from "@/components/share/ShareCard";
 import type { CertsResponse, ForgottenPage } from "@/lib/types";
 
 describe("Sprint C components", () => {
-  it("Graveyard filters by status and triggers Open in time machine", () => {
+  it("Graveyard filters by status and triggers Preview snapshot", () => {
     const pages: ForgottenPage[] = [
       {
         path: "/careers",
@@ -51,7 +51,7 @@ describe("Sprint C components", () => {
     expect(screen.getByText("/careers")).toBeInTheDocument();
     expect(screen.queryByText("/about")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Open in time machine/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Preview snapshot/i }));
     expect(onOpen).toHaveBeenCalledWith(pages[0]);
   });
 

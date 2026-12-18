@@ -277,7 +277,7 @@ export function TimePreview({
             <div className="flex items-center gap-2">
               <a href={activeArchiveUrl} target="_blank" rel="noreferrer">
                 <Button variant="secondary" size="sm" className="text-[var(--relic)]">
-                  Open on Wayback ↗
+                  Open in Wayback ↗
                 </Button>
               </a>
               <Button
@@ -289,7 +289,7 @@ export function TimePreview({
                 }}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Retry
+                Retry preview
               </Button>
             </div>
           </div>

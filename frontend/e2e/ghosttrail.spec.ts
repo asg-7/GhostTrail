@@ -256,7 +256,7 @@ test.describe("GhostTrail E2E", () => {
     await page.goto("/d/swiggy.com");
     await expect(page.getByText("Cloudflare")).toBeVisible();
 
-    await page.getByRole("button", { name: "Share trace" }).click();
+    await page.getByRole("button", { name: "Share card" }).click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Download PNG" }).click(),

@@ -2,6 +2,8 @@
 
 An interactive, zero-login passive OSINT **"digital archaeology"** explorer. Drop in any public domain and watch its Certificate Transparency subdomain footprint and its Internet Archive Wayback Machine homepage history evolve together.
 
+Try GhostTrail live → https://ghosttrail-one.vercel.app
+
 > **Core Aesthetic:** *The past is warm (`#D6B27A` Relic). The present is cool (`#22D3EE` Signal). The vanished leaves a ghost (`#C4B5FD`).*
 
 ---

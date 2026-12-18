@@ -35,7 +35,7 @@ export function GraveyardEntry({ page, onOpenInTimeMachine }: GraveyardEntryProp
           className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1 font-medium text-[var(--signal)] hover:border-[var(--signal)] cursor-pointer"
         >
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Open in time machine</span>
+          <span>Preview snapshot</span>
         </button>
 
         <a
@@ -44,7 +44,7 @@ export function GraveyardEntry({ page, onOpenInTimeMachine }: GraveyardEntryProp
           rel="noreferrer"
           className="inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-[var(--relic)] hover:underline"
         >
-          <span>Wayback</span>
+          <span>Archive</span>
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
         </a>
       </div>
