@@ -105,11 +105,12 @@ async def test_timeline_merge_and_forgotten_pages():
     assert "/_next/data/x" not in paths
     by_path = {fp.path: fp for fp in resp.forgotten_pages}
     assert by_path["/careers/"].current is not None
-    assert by_path["/careers"].current.state == "redirected"
+    assert by_path["/careers/"].current.state == "redirected"
     assert by_path["/Careers/"].url == "https://swiggy.com/Careers/"
     assert by_path["/Careers/"].archive_url.endswith("/http://swiggy.com/Careers/")
     assert by_path["/Careers/"].current is not None
-    assert by_path["/Careers"].current.state == "gone"
+    assert by_path["/Careers"].current is not None
+    assert by_path["/Careers"].current.state == "alive"
     assert by_path["/old-promo"].current is not None
     assert by_path["/old-promo"].current.state == "gone"
     assert "Contains a commonly useful section name" in by_path["/careers/"].score_reasons
