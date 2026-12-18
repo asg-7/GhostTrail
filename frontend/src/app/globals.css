@@ -520,16 +520,9 @@ button, input { font: inherit; }
   border-top:1px solid var(--border);
 }
 .gt2-evidence-list > div {
-  display:grid;
-  grid-template-columns:34px minmax(0,1fr);
-  gap:15px;
+  display:block;
   padding:19px 0;
   border-bottom:1px solid var(--border);
-}
-.gt2-evidence-list > div > span {
-  padding-top:2px;
-  color:var(--relic);
-  font:10px var(--font-jetbrains-mono),monospace;
 }
 .gt2-evidence-list strong {
   color:var(--text);
@@ -663,7 +656,6 @@ button, input { font: inherit; }
   transition:color 160ms ease;
 }
 .gt2-compare-section > a:hover { color:var(--signal); }
-.gt2-compare-section > a span { padding-left:12px; color:var(--relic); }
 .gt2-boundary-section {
   width:min(1280px,calc(100% - 80px));
   margin-inline:auto;
