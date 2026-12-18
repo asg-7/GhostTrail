@@ -107,6 +107,104 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="gt2-explanation">
+          <div>
+            <p className="gt2-eyebrow">Start with the evidence</p>
+            <h2>A public trail is not a complete inventory.</h2>
+          </div>
+          <p>
+            Certificate logs reveal names that appeared in public certificates. Web archives preserve
+            pages that were captured. DNS and ordinary HTTP checks show what responds now. Together
+            they form a useful trail—but none of those records tells the whole story on its own.
+          </p>
+        </section>
+
+        <section className="gt2-detail-section gt2-footprint-section">
+          <div className="gt2-detail-copy">
+            <p className="gt2-eyebrow">Certificate transparency</p>
+            <h2>See the names behind a domain.</h2>
+            <p>
+              Certificates can reveal public hostnames that are easy to miss when looking only at a
+              website's homepage. GhostTrail groups those names by likely role and lets you inspect
+              each hostname's first observed certificate, issuer and current DNS response.
+            </p>
+            <p className="gt2-detail-note">
+              First observed means first found in the available certificate records—not the date
+              the hostname was created.
+            </p>
+          </div>
+          <div className="gt2-evidence-list" aria-label="Certificate evidence fields">
+            <div><span>01</span><div><strong>Hostname</strong><p>The public name included in a certificate.</p></div></div>
+            <div><span>02</span><div><strong>First certificate seen</strong><p>The earliest matching record found by the sources.</p></div></div>
+            <div><span>03</span><div><strong>Current DNS response</strong><p>Whether the name resolves during the check.</p></div></div>
+          </div>
+        </section>
+
+        <section className="gt2-detail-section gt2-timeline-section">
+          <div className="gt2-timeline-heading">
+            <p className="gt2-eyebrow">A shared timeline</p>
+            <h2>Move through the evidence as it appeared.</h2>
+            <p>
+              Step through years to see certificate names accumulate and choose an archived
+              homepage capture from the same period. The year in the URL and share card follows
+              the year you selected.
+            </p>
+          </div>
+          <div className="gt2-timeline-rail" aria-label="Timeline evidence types">
+            <div><span className="gt2-rail-dot gt2-rail-live" /><strong>Certificate record</strong><small>First observed</small></div>
+            <div><span className="gt2-rail-dot gt2-rail-archive" /><strong>Wayback capture</strong><small>Archived snapshot</small></div>
+            <div><span className="gt2-rail-dot gt2-rail-current" /><strong>Current check</strong><small>Present-day response</small></div>
+          </div>
+        </section>
+
+        <section className="gt2-detail-section gt2-archive-section">
+          <div className="gt2-archive-heading">
+            <p className="gt2-eyebrow">Historical paths</p>
+            <h2>The homepage is not the whole archive.</h2>
+            <p>
+              A site may change its structure while individual pages remain in the Wayback record.
+              GhostTrail lists archived paths separately, so you can inspect the capture and see
+              whether that exact path responds today.
+            </p>
+            <Link href="/about">How archive checks work</Link>
+          </div>
+          <div className="gt2-archive-index" aria-label="Historical path fields">
+            <div><span>PATH</span><span>The exact archived URL path</span></div>
+            <div><span>FIRST CAPTURE</span><span>Earliest observed Wayback date</span></div>
+            <div><span>CURRENT STATE</span><span>One limited public HTTP check</span></div>
+            <div><span>ACTION</span><span>Preview the capture or open Wayback</span></div>
+          </div>
+        </section>
+
+        <section className="gt2-compare-section">
+          <div>
+            <p className="gt2-eyebrow">Compare two domains</p>
+            <h2>Put two histories on the same axis.</h2>
+            <p>
+              Compare certificate footprints, when public hostnames first appeared, and the
+              archived homepages that remain available. Both domains share one year selector.
+            </p>
+          </div>
+          <Link href="/compare">Open domain comparison <span aria-hidden="true">→</span></Link>
+        </section>
+
+        <section className="gt2-boundary-section">
+          <div>
+            <p className="gt2-eyebrow">Read the evidence carefully</p>
+            <h2>Useful signals.<br />Honest limits.</h2>
+          </div>
+          <div className="gt2-boundary-columns">
+            <article>
+              <h3>What the trail can show</h3>
+              <p>Public certificate names, archived pages and captures, public DNS answers, and selected ordinary HTTP responses.</p>
+            </article>
+            <article>
+              <h3>What it cannot prove</h3>
+              <p>Every hostname a domain has ever used, the exact date a hostname was created, private services, or whether an unavailable page was intentionally removed.</p>
+            </article>
+          </div>
+        </section>
+
         <section className="gt2-closing">
           <div>
             <p className="gt2-eyebrow">Built for curiosity, not intrusion</p>
