@@ -17,6 +17,9 @@ frontend/build/
 .env*.local
 backend/.env
 frontend/.env
+.vercel/
+backend/.vercel/
+frontend/.vercel/
 
 # Testing & temporary artifacts
 coverage/
