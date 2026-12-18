@@ -242,10 +242,6 @@ button, input { font: inherit; }
   line-height: 1.08;
   letter-spacing: -.055em;
 }
-.gt2-ledger-heading > span {
-  color: var(--text-dim);
-  font: 10px var(--font-jetbrains-mono), monospace;
-}
 .gt2-ledger-list { margin: 0; padding: 0; list-style: none; }
 .gt2-ledger-list li {
   display: grid;
@@ -253,11 +249,6 @@ button, input { font: inherit; }
   gap: 12px;
   padding: 19px 0;
   border-top: 1px solid var(--border);
-}
-.gt2-ledger-number {
-  padding-top: 2px;
-  color: var(--relic);
-  font: 11px var(--font-jetbrains-mono), monospace;
 }
 .gt2-ledger-list h3 {
   margin: 0;
@@ -311,8 +302,6 @@ button, input { font: inherit; }
 }
 .gt2-reading-rows article:first-child { border-top: 1px solid var(--border); }
 .gt2-reading-rows article > span {
-  grid-row: span 2;
-  padding-top: 4px;
   color: var(--text-dim);
   font: 9px/1.5 var(--font-jetbrains-mono), monospace;
   letter-spacing: .06em;
@@ -403,7 +392,6 @@ button, input { font: inherit; }
   .gt2-reading { padding-block: 68px; }
   .gt2-reading-heading h2 { font-size: 38px; }
   .gt2-reading-rows article { grid-template-columns: 1fr; gap: 8px; }
-  .gt2-reading-rows article > span { grid-row: auto; }
   .gt2-closing { grid-template-columns: 1fr; gap: 25px; padding-block: 58px 66px; }
   .gt2-closing h2 { font-size: 46px; }
   .gt2-footer { padding-block: 20px; }
