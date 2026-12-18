@@ -5,20 +5,32 @@ import { formatNumber } from "@/lib/format";
 interface RaceBarsProps {
   domainA: string;
   domainB: string;
-  countA: number;
-  countB: number;
+  countA: number | null;
+  countB: number | null;
+  statusA?: string;
+  statusB?: string;
   year: number;
 }
 
-export function RaceBars({ domainA, domainB, countA, countB, year }: RaceBarsProps) {
-  const maxVal = Math.max(1, countA, countB);
-  const pctA = Math.round((countA / maxVal) * 100);
-  const pctB = Math.round((countB / maxVal) * 100);
+export function RaceBars({
+  domainA,
+  domainB,
+  countA,
+  countB,
+  statusA = "Loading",
+  statusB = "Loading",
+  year,
+}: RaceBarsProps) {
+  const maxVal = Math.max(1, countA ?? 0, countB ?? 0);
+  const pctA = countA === null ? 0 : Math.round((countA / maxVal) * 100);
+  const pctB = countB === null ? 0 : Math.round((countB / maxVal) * 100);
 
   const leaderLabel =
-    countA === countB
-      ? `Equal footprint in ${year}`
-      : `Larger footprint in ${year}: ${countA > countB ? domainA : domainB}`;
+    countA === null || countB === null
+      ? "Footprint counts appear as each source responds"
+      : countA === countB
+        ? `Equal footprint in ${year}`
+        : `Larger footprint in ${year}: ${countA > countB ? domainA : domainB}`;
 
   return (
     <section
@@ -37,7 +49,7 @@ export function RaceBars({ domainA, domainB, countA, countB, year }: RaceBarsPro
               {domainA}
             </span>
             <span className="font-mono text-xl font-semibold text-[var(--text)]">
-              {formatNumber(countA)}
+              {countA === null ? statusA : formatNumber(countA)}
             </span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
@@ -54,7 +66,7 @@ export function RaceBars({ domainA, domainB, countA, countB, year }: RaceBarsPro
               {domainB}
             </span>
             <span className="font-mono text-xl font-semibold text-[var(--text)]">
-              {formatNumber(countB)}
+              {countB === null ? statusB : formatNumber(countB)}
             </span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
