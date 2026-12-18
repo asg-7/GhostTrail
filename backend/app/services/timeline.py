@@ -322,8 +322,13 @@ async def build_timeline_response(
             if not host.startswith("www."):
                 snap_tasks.append(cdx_fn(_snap_query(f"www.{host}")))
 
-            fp_rows = await cdx_fn(_fp_query(host))
-            snap_results = await asyncio.gather(*snap_tasks)
+            # Snapshot and historical-path CDX requests are independent.
+            # Start them together so a slow path query does not delay the timeline.
+            fp_task = cdx_fn(_fp_query(host))
+            fp_rows, snap_results = await asyncio.gather(
+                fp_task,
+                asyncio.gather(*snap_tasks),
+            )
         except ApiError as exc:
             if cached is not None and cached.is_within_stale_window(datetime.now(UTC)):
                 return TimelineResponse.model_validate(
