@@ -52,7 +52,6 @@ export function ShareModal({
   const filename = `ghosttrail-${domain}-${firstYear}-${year}.png`;
   const canonicalUrl = `${getCanonicalSiteUrl()}/d/${encodeURIComponent(domain)}?y=${year}`;
 
-  const n0 = countAtYear(certs, firstYear);
   const n1 = countAtYear(certs, year);
   const shareText = `${domain}: ${formatNumber(n1)} subdomains in ${year} (first observed ${firstYear}). Traced with GhostTrail`;
 
