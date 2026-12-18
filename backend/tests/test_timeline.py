@@ -1,10 +1,11 @@
+import asyncio
 import httpx
 import pytest
 import respx
 
 from app.cache import cache_store
 from app.domain import normalize_domain
-from app.models import ForgottenPageCurrent
+from app.models import DomainInfo, ForgottenPageCurrent
 from app.services.timeline import build_timeline_response
 from app.sources.wayback import query_cdx
 
@@ -116,3 +117,36 @@ async def test_timeline_merge_and_forgotten_pages():
     assert resp.stats.paths_checked <= 12
     assert by_path["/about"].current is not None
     assert by_path["/about"].current.state == "blocked"
+
+
+@pytest.mark.asyncio
+async def test_wayback_snapshot_and_path_queries_start_concurrently():
+    cache_store.clear_memory()
+    info = DomainInfo(
+        input="www.example.com",
+        host="www.example.com",
+        registrable="example.com",
+        display="www.example.com",
+    )
+    targets: set[str] = set()
+    both_started = asyncio.Event()
+
+    async def fake_cdx(params):
+        target = dict(params)["url"]
+        targets.add(target)
+        if len(targets) == 2:
+            both_started.set()
+        await asyncio.wait_for(both_started.wait(), timeout=0.5)
+        if target.endswith("/*"):
+            return []
+        return [["20200101000000", "https://www.example.com/", "200", "text/html"]]
+
+    response, cache_miss = await build_timeline_response(
+        info,
+        cdx_fn=fake_cdx,
+        liveness_fn=lambda _url, _host: None,  # No forgotten paths means no liveness checks.
+    )
+
+    assert cache_miss is True
+    assert targets == {"www.example.com", "www.example.com/*"}
+    assert [snapshot.year for snapshot in response.snapshots] == [2020]
