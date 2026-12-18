@@ -218,20 +218,27 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
 
       <main className="gt2-tool-main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-7 sm:px-6">
         {!bothPresent ? (
-          <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-8 text-center space-y-3">
-            <h1 className="text-xl font-semibold">Rival Compare</h1>
-            <p className="text-sm text-[var(--text-dim)]">
-              Compare Certificate Transparency footprints and Wayback Machine homepages side by side
-              for any two public domains.
-            </p>
-            <div className="pt-2">
-              <Link href="/compare?a=swiggy.com&b=zomato.com">
-                <Button variant="primary" size="md">
-                  Compare swiggy.com vs zomato.com
-                </Button>
+          <section className="grid gap-7 border-y border-[var(--border)] py-10 md:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] md:items-end md:gap-16">
+            <div>
+              <p className="text-xs uppercase tracking-[0.12em] text-[var(--relic)]">Domain comparison</p>
+              <h1 className="mt-4 max-w-lg text-4xl font-medium leading-[1.02] tracking-tight text-[var(--text)] sm:text-5xl">
+                Two public footprints. One shared timeline.
+              </h1>
+            </div>
+            <div>
+              <p className="max-w-xl text-sm leading-relaxed text-[var(--text-dim)]">
+                Compare when public hostnames first appeared, how certificate footprints changed,
+                and which archived homepages remain available. Enter two different public domains
+                above to start.
+              </p>
+              <Link
+                href="/compare?a=github.com&b=vercel.com"
+                className="mt-5 inline-flex min-h-10 items-center border-b border-[var(--signal)] text-sm text-[var(--text)] hover:text-[var(--signal)]"
+              >
+                Try github.com vs vercel.com
               </Link>
             </div>
-          </div>
+          </section>
         ) : sameDomain ? (
           <section className="border-t border-[var(--border)] py-8">
             <p className="text-xs uppercase tracking-[0.12em] text-[var(--relic)]">Compare domains</p>
