@@ -144,7 +144,7 @@ export default function AboutPage() {
         </section>
 
         <div className="gt2-about-back">
-          <Link href="/">Return to GhostTrail <span aria-hidden="true">↗</span></Link>
+          <Link href="/">Return to GhostTrail</Link>
         </div>
       </main>
 
