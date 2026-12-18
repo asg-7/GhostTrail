@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  /* Core Neutrals (ink, not ordinary grey) */
+  --bg: #07080C;
+  --surface: #0E1117;
+  --surface-2: #151A23;
+  --border: #232A36;
+  --text: #E6E9EF;
+  --text-dim: #9AA4B5;
+
+  /* Primary Brand Signals */
+  --signal: #22D3EE;   /* Present, live, interactive, primary actions, playhead, root glow */
+  --relic: #D6B27A;    /* Past, archived, Wayback, snapshot dates, earlier timeline */
+
+  /* Feedback (semantically distinct from timeline colours) */
+  --danger: #F87171;   /* Errors and failed requests */
+  --warn: #FBBF24;     /* Stale cache and truncation */
+
+  /* Graph Category Buckets */
+  --bucket-root: #FFFFFF;
+  --bucket-customer: #4ADE80;
+  --bucket-internal: #FB923C; /* Orange */
+  --bucket-infra: #60A5FA;
+  --bucket-ghost: #C4B5FD;    /* Reserved exclusively for Ghost / Legacy */
+  --bucket-other: #94A3B8;
+
+  /* Graph Links */
+  --link-color: rgba(148, 163, 184, 0.18);
+  --link-width: 0.6px;
+
+  /* Surfaces & Glass (sparingly for floating controls only) */
+  --glass-bg: rgba(14, 17, 23, 0.70);
+  --glass-blur: 12px;
+
+  /* Shape */
+  --radius-panel: 12px;
+  --radius-input: 10px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-state: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-hover: 150ms;
+  --dur-tooltip: 140ms;
+  --dur-panel: 220ms;
+  --dur-crossfade: 250ms;
+  --dur-counter: 400ms;
+  --dur-node-appear: 700ms;
+  --dur-scroll: 350ms;
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-dim: var(--text-dim);
+  --color-signal: var(--signal);
+  --color-relic: var(--relic);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-bucket-root: var(--bucket-root);
+  --color-bucket-customer: var(--bucket-customer);
+  --color-bucket-internal: var(--bucket-internal);
+  --color-bucket-infra: var(--bucket-infra);
+  --color-bucket-ghost: var(--bucket-ghost);
+  --color-bucket-other: var(--bucket-other);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*:not([data-no-ring]):focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.graph-vignette {
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(34, 211, 238, 0.04) 0%,
+    rgba(14, 17, 23, 0.35) 55%,
+    var(--bg) 100%
+  );
+}
+
+.floating-glass {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom timeline range slider */
+input[type="range"].gt-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].gt-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--signal);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
+  transition: transform var(--dur-hover) var(--ease-state);
+}
+
+input[type="range"].gt-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].gt-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--signal);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
+}

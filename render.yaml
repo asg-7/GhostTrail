@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: ghosttrail-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: "true"
+      - key: SITE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DNS_CHECK_ENABLED
+        value: "true"
+      - key: CRTSH_PG_ENABLED
+        value: "false"
+      - key: MAX_NODES
+        value: "600"
+      - key: LOG_LEVEL
+        value: "INFO"

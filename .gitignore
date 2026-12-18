@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Next.js
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# Env
+.env
+.env.local
+.env*.local
+backend/.env
+frontend/.env
+
+# Testing & temporary artifacts
+coverage/
+frontend/test-results/
+frontend/playwright-report/
+.reanimate/
+.taste-skill/
+.unslop-anything/

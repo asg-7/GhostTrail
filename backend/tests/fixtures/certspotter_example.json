@@ -1,0 +1,14 @@
+[
+  {
+    "id": "99001",
+    "tbs_sha256": "tbs1",
+    "cert_sha256": "cert1",
+    "dns_names": ["api.example.com", "www.example.com"],
+    "issuer": {
+      "friendly_name": "Sectigo",
+      "name": "C=GB, O=Sectigo Limited, CN=Sectigo"
+    },
+    "not_before": "2021-03-15T00:00:00Z",
+    "not_after": "2022-03-15T00:00:00Z"
+  }
+]

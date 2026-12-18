@@ -1,0 +1,1 @@
+"""GhostTrail backend package."""

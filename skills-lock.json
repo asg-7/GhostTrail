@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "skills": {
+    "design-taste-frontend": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "computedHash": "1de710a849b303f915aed0f9bde2e8df3d4b48d24c6da51d49a0cdda929da55c"
+    },
+    "frontend-slides": {
+      "source": "zarazhangrui/frontend-slides",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "3c675102c958c917c31c9c3f4752939d9f93fc1f15051f3ab56300068b7c5913"
+    },
+    "oil-motion": {
+      "source": "oil-oil/oil-motion",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "8aaf41c648b96a003ddf09efc0f1940974acd476da0f03b54b7b48ffe5b30565"
+    },
+    "oil-ui": {
+      "source": "oil-oil/oil-ui",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "b2a5537100ce61895343a69f7d7471ce817080ee80203995917b3ace0ec1abdf"
+    },
+    "reanimate": {
+      "source": "C:\\Users\\anubh\\Downloads\\reanimate-skill\\reanimate",
+      "sourceType": "local",
+      "computedHash": "2f3f72faaae609661d5f3484b06d3c60699a024e4c0e959037f03236e1951834"
+    },
+    "scroll-craft": {
+      "source": "nateherkai/scroll-craft",
+      "sourceType": "github",
+      "skillPath": "plugins/nateherk-design/skills/scroll-craft/SKILL.md",
+      "computedHash": "0f136b20307ec9a3bf3347c5d7d56a9230e259a79f80d24f4f2c282e0743134d"
+    },
+    "taste-copywriting": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-copywriting/SKILL.md",
+      "computedHash": "91047a48250ce8db5663c73c50fdd90fd8dd321d2133d3a8e8056e754e6eba2d"
+    },
+    "unslop-anything": {
+      "source": "erkamyaman/unslop-anything",
+      "sourceType": "github",
+      "skillPath": "skills/unslop-anything/SKILL.md",
+      "computedHash": "1e7fb985abc6a054ebcf4139bd3aa201cfd3c12463ec03946f00857e685eefa2"
+    }
+  }
+}

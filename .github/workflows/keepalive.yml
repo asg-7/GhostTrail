@@ -1,0 +1,19 @@
+name: Keepalive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend health
+        if: ${{ vars.BACKEND_URL != '' }}
+        run: |
+          if [ "$(date -u +%H%M)" = "0000" ] || [ "$(date -u +%H)" = "00" -a "$(date -u +%M)" -lt "10" ]; then
+            curl -fsS --max-time 60 "${{ vars.BACKEND_URL }}/api/health?deep=1"
+          else
+            curl -fsS --max-time 60 "${{ vars.BACKEND_URL }}/api/health"
+          fi
