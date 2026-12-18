@@ -55,11 +55,9 @@ export default function LandingPage() {
                 <p>THE EVIDENCE</p>
                 <h2 id="gt2-ledger-title">Three records.<br />One history.</h2>
               </div>
-              <span>01—03</span>
             </div>
             <ol className="gt2-ledger-list">
               <li>
-                <span className="gt2-ledger-number">01</span>
                 <div>
                   <h3>Certificate transparency</h3>
                   <p>Public hostnames and the first certificates observed for them.</p>
@@ -67,7 +65,6 @@ export default function LandingPage() {
                 </div>
               </li>
               <li>
-                <span className="gt2-ledger-number">02</span>
                 <div>
                   <h3>Archived pages</h3>
                   <p>Homepage snapshots and historical paths preserved by the Internet Archive.</p>
@@ -75,7 +72,6 @@ export default function LandingPage() {
                 </div>
               </li>
               <li>
-                <span className="gt2-ledger-number">03</span>
                 <div>
                   <h3>Present-day responses</h3>
                   <p>Public DNS answers and limited ordinary HTTP checks.</p>
@@ -94,17 +90,17 @@ export default function LandingPage() {
           </div>
           <div className="gt2-reading-rows">
             <article>
-              <span>01 / INFRASTRUCTURE</span>
+              <span>INFRASTRUCTURE</span>
               <h3>What names appeared?</h3>
               <p>Explore public hostnames found in certificate logs. Follow their hierarchy and see which names still resolve.</p>
             </article>
             <article>
-              <span>02 / HISTORY</span>
+              <span>HISTORY</span>
               <h3>What did the site preserve?</h3>
               <p>Move through archived homepages and inspect paths that appeared in historical captures.</p>
             </article>
             <article>
-              <span>03 / COMPARISON</span>
+              <span>COMPARISON</span>
               <h3>How does it compare?</h3>
               <p>Place two public domains on the same timeline and compare their certificate footprints and archived histories.</p>
             </article>
@@ -118,7 +114,7 @@ export default function LandingPage() {
             <p>GhostTrail uses public Certificate Transparency records, public web archives, DNS and limited ordinary HTTP requests. It does not probe ports or brute-force hidden hosts.</p>
           </div>
           <div className="gt2-closing-links">
-            <Link href="/about">Read the methodology <span aria-hidden="true">↗</span></Link>
+            <Link href="/about">Read the methodology</Link>
             <Link href="/compare?a=github.com&b=vercel.com">Compare two domains <span aria-hidden="true">↗</span></Link>
           </div>
         </section>
