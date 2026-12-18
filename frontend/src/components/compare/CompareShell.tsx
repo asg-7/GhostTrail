@@ -116,8 +116,8 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
   const minYear = unionRange?.minYear ?? currentYear;
   const maxYear = unionRange?.maxYear ?? currentYear;
 
-  const countA = countAtYear(scanA.certs.data, currentYear);
-  const countB = countAtYear(scanB.certs.data, currentYear);
+  const countA = scanA.certs.data ? countAtYear(scanA.certs.data, currentYear) : null;
+  const countB = scanB.certs.data ? countAtYear(scanB.certs.data, currentYear) : null;
 
   const unionSnapshots = useMemo(() => {
     const set = new Set<number>();
@@ -248,6 +248,8 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               domainB={domainB}
               countA={countA}
               countB={countB}
+              statusA={scanA.certs.error ? "Unavailable" : scanA.certs.isPending ? "Loading" : "No data"}
+              statusB={scanB.certs.error ? "Unavailable" : scanB.certs.isPending ? "Loading" : "No data"}
               year={currentYear}
             />
 
