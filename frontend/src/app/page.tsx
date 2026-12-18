@@ -134,9 +134,9 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="gt2-evidence-list" aria-label="Certificate evidence fields">
-            <div><span>01</span><div><strong>Hostname</strong><p>The public name included in a certificate.</p></div></div>
-            <div><span>02</span><div><strong>First certificate seen</strong><p>The earliest matching record found by the sources.</p></div></div>
-            <div><span>03</span><div><strong>Current DNS response</strong><p>Whether the name resolves during the check.</p></div></div>
+            <div><div><strong>Hostname</strong><p>The public name included in a certificate.</p></div></div>
+            <div><div><strong>First certificate seen</strong><p>The earliest matching record found by the sources.</p></div></div>
+            <div><div><strong>Current DNS response</strong><p>Whether the name resolves during the check.</p></div></div>
           </div>
         </section>
 
@@ -185,7 +185,7 @@ export default function LandingPage() {
               archived homepages that remain available. Both domains share one year selector.
             </p>
           </div>
-          <Link href="/compare">Open domain comparison <span aria-hidden="true">→</span></Link>
+          <Link href="/compare">Open domain comparison</Link>
         </section>
 
         <section className="gt2-boundary-section">
