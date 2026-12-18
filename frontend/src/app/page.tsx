@@ -125,8 +125,8 @@ export default function LandingPage() {
             <h2>See the names behind a domain.</h2>
             <p>
               Certificates can reveal public hostnames that are easy to miss when looking only at a
-              website's homepage. GhostTrail groups those names by likely role and lets you inspect
-              each hostname's first observed certificate, issuer and current DNS response.
+              website&apos;s homepage. GhostTrail groups those names by likely role and lets you inspect
+              each hostname&apos;s first observed certificate, issuer and current DNS response.
             </p>
             <p className="gt2-detail-note">
               First observed means first found in the available certificate records—not the date

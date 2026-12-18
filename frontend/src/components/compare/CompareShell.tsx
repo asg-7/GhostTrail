@@ -272,7 +272,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
                   year={currentYear}
                   playing={playing}
                   speed={speed}
-                  subdomainCount={countA + countB}
+                  subdomainCount={(countA ?? 0) + (countB ?? 0)}
                   snapshotYears={unionSnapshots}
                   onChangeYear={setYear}
                   onTogglePlaying={togglePlaying}

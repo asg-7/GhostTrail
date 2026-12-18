@@ -39,7 +39,7 @@ export function SearchBar({
       return;
     }
     if (window.matchMedia("(min-width: 1024px)").matches) {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     }
   }, [autoFocusDesktop]);
 

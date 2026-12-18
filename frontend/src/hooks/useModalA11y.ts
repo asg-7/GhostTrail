@@ -31,6 +31,7 @@ export function useModalA11y<T extends HTMLElement>(
 
     const container = containerRef.current;
     if (!container) return;
+    const modalEl: HTMLElement = container;
 
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -38,7 +39,7 @@ export function useModalA11y<T extends HTMLElement>(
     document.body.style.overflow = "hidden";
 
     const getFocusable = () =>
-      Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      Array.from(modalEl.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
         (element) =>
           element.getAttribute("aria-hidden") !== "true" &&
           !element.closest('[aria-hidden="true"]') &&
@@ -46,7 +47,7 @@ export function useModalA11y<T extends HTMLElement>(
       );
 
     const initial = getFocusable()[0];
-    (initial ?? container).focus();
+    (initial ?? modalEl).focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -59,7 +60,7 @@ export function useModalA11y<T extends HTMLElement>(
       const focusable = getFocusable();
       if (focusable.length === 0) {
         event.preventDefault();
-        container.focus();
+        modalEl.focus();
         return;
       }
 
@@ -67,10 +68,10 @@ export function useModalA11y<T extends HTMLElement>(
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
 
-      if (event.shiftKey && (active === first || !container.contains(active))) {
+      if (event.shiftKey && (active === first || !modalEl.contains(active))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || !container.contains(active))) {
+      } else if (!event.shiftKey && (active === last || !modalEl.contains(active))) {
         event.preventDefault();
         first.focus();
       }

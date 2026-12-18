@@ -248,7 +248,7 @@ test.describe("GhostTrail E2E", () => {
 
     state.failCerts = false;
     await alert.getByRole("button", { name: "Retry" }).click();
-    await expect(page.getByText("subdomains in")).toBeVisible();
+    await expect(page.getByText("subdomains observed by")).toBeVisible();
   });
 
   test("5. Share modal triggers PNG download with expected filename @share-download", async ({ page }) => {

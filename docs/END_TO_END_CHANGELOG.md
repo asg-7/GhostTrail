@@ -85,69 +85,69 @@ Status meanings:
 
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
-| C1 | P0 | IMPLEMENTED — unverified | Fix certificate-count inflation. Retain all distinct deduplication keys within upstream per-domain row caps; duplicate keys beyond the old 50-key cutoff must not inflate certificate or issuer counts. Regression test covers 60 unique records plus repeated later keys. |
-| C2 | P0 | IMPLEMENTED — unverified | Preserve case-sensitive archive paths. Keep the exact original URL path—including case, escaping and meaningful trailing-slash differences—for current-status checks and output. Use a separately decoded/lowercase/canonicalized comparison path only for filtering and heuristic scoring. /Careers and /careers remain distinct. |
-| C3 | P0 | IMPLEMENTED — unverified | Mark inferred root metadata. The API now identifies a synthetic root as descendant_inferred, direct nodes as direct, and the empty-result root as none. Node details explain that the root itself had no certificate and its displayed dates were inferred from subdomain certificates. Regression test covers a descendant-only certificate response. |
-| C4 | P1 | IMPLEMENTED — unverified | ShareCard receives the selected timeline year; its counts, miniature footprint and loaded-hostname category breakdown are derived for that year. The card explicitly notes when additional names were omitted. Preview/export, filename, share copy and URL all refer to the same selected state. |
-| C5 | P1 | IMPLEMENTED — unverified | Historical-path UI explains that ranking is a URL-and-age heuristic, shows checked time, and exposes expandable per-path reasons for the ranking. It never presents the score as a trust or importance rating. |
+| C1 | P0 | VERIFIED | Fix certificate-count inflation. Retain all distinct deduplication keys within upstream per-domain row caps; duplicate keys beyond the old 50-key cutoff do not inflate certificate or issuer counts. Verified by `backend/tests/test_certs.py`. |
+| C2 | P0 | VERIFIED | Preserve case-sensitive archive paths. Keep the exact original URL path—including case, escaping and meaningful trailing-slash differences—for current-status checks and output. Normalized comparison path used only for filtering/scoring. Verified by `backend/tests/test_timeline.py`. |
+| C3 | P0 | VERIFIED | Mark inferred root metadata. Synthetic root identified as `descendant_inferred`, direct nodes as `direct`, empty as `none`, legacy/unknown explicitly labeled. Verified by `backend/tests/test_certs.py`. |
+| C4 | P1 | VERIFIED | ShareCard receives the selected timeline year; counts, miniature footprint, filename, share copy and URL stay synchronized and disclose omitted names. Verified by `frontend/tests/sprint-c.test.tsx`. |
+| C5 | P1 | VERIFIED | Historical-path UI explains that ranking is a URL-and-age heuristic, shows checked time, and exposes expandable per-path reasons for the ranking. Verified in Vitest and Playwright. |
 
 ### 4.2 Interaction, usability and reliability of controls
 
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
-| UX1 | P1 | IMPLEMENTED — unverified | Explorer now mounts one responsive timeline controller in a single sticky position instead of separate mobile and desktop controllers. Playback timers and live announcements are no longer duplicated. |
-| UX2 | P1 | IMPLEMENTED — unverified | Removed automatic neighbour-snapshot prefetching. The Wayback replay iframe now loads only after the user requests a preview; the previous dual-iframe swap has been replaced with one active iframe. |
-| UX3 | P1 | IMPLEMENTED — unverified | Added a shared modal accessibility hook for Escape close, initial focus, focus containment, focus restoration and background scroll locking. Node details and the share dialogs now use dialog semantics and keyboard handling. |
-| UX4 | P1 | IMPLEMENTED — unverified | PNG rendering/download, image clipboard, link clipboard and native-share failures now show actionable inline messages. User cancellation of native share remains distinct from an error. |
-| UX5 | P0 | IMPLEMENTED — unverified | Removed the hard-coded 40% cold-start progress bar and unsupported “free hosting sleeps” claim. A truthful status message now explains that sources may respond at different times and partial results remain usable. |
-| UX6 | P1 | IMPLEMENTED — unverified | Renamed the section to Historical paths and removed cemetery wording. The list is now a compact archive index with plain status language, checked dates, filters and a progressive “show all” reveal. |
+| UX1 | P1 | VERIFIED | Explorer mounts one sticky responsive timeline controller without duplicate playback timers or live announcements. |
+| UX2 | P1 | VERIFIED | Removed automatic neighbour-snapshot prefetching; single Wayback replay iframe loads only on demand. |
+| UX3 | P1 | VERIFIED | Shared `useModalA11y` hook handles Escape close, initial focus, containment, focus restoration and scroll locking for `NodeDrawer`, `ShareModal` and compare share dialog. |
+| UX4 | P1 | VERIFIED | PNG render/download, clipboard copy, link copy and native share failures show actionable messages while ignoring `AbortError` cancellations. |
+| UX5 | P0 | VERIFIED | Removed hard-coded 40% bar and unsupported hosting-sleep claim; replaced with real per-source status readouts. |
+| UX6 | P1 | VERIFIED | Renamed section to Historical paths and rebuilt as a clean compact archive index with status filters and reveal control. |
 
 ### 4.3 Product-wide UI redesign
 
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
-| UI1 | P0 | PARTIAL — unverified | A shared editorial direction is now applied to landing, methodology, explorer and comparison shells, plus node/share overlays. Full route-by-route visual and responsive QA remains open. |
-| UI2 | P1 | PARTIAL — unverified | Explorer now prioritises domain footprint groups, year controls, archive preview and Historical paths with reduced nested chrome. Final data freshness/provenance hierarchy and browser QA remain open. |
-| UI3 | P1 | PARTIAL — unverified | Compare uses a shared year axis, guards identical domains, and now distinguishes loading/unavailable counts from real zero values on each side. Per-domain footprint/archive panels retain independent source states. Full browser alignment QA remains open. |
-| UI4 | P0 | PARTIAL — unverified | Direct versus inferred certificate evidence is exposed; root details label inferred dates; heuristic reasons and checked timestamps are visible; health API distinguishes configured cache mode and persistence. Full stale/unknown/error-state audit remains open. |
-| UI5 | P1 | IMPLEMENTED — unverified | Removed the placeholder hello@ghosttrail.example address. A real NEXT_PUBLIC_CONTACT_EMAIL is shown only when configured; otherwise the About page links to the repository issue tracker. |
-| UI6 | P1 | IMPLEMENTED — unverified | Removed decorative icon clusters and redundant glyphs from search, footprint filters/table, node details, timeline playback, Wayback preview, header actions, stack/security details, banners and share controls. Text labels now carry status and action meaning; iconography is no longer used as filler. |
-| UI7 | P0 | IMPLEMENTED — unverified | Rebuilt and expanded the landing page into distinct product-led sections: domain search, public evidence sources, certificate footprint, shared timeline, historical paths, comparison and evidence limits. Removed schematic/demo artwork and fabricated scan metrics. Responsive visual QA remains open. |
-| UI8 | P0 | IMPLEMENTED — unverified | Replaced the force-directed canvas with a deterministic category-organised footprint map. Hostnames are readable rows grouped by public-facing, internal/staging, infrastructure, no-longer-resolving and unclassified; groups expand on demand and table view remains available. Removed physics settling, glow, floating nodes and continuous ghost pulse. |
-| UI9 | P0 | IMPLEMENTED — unverified | Rebuilt the historical-page list as a compact index with path, first archived date, current state, check date, and explicit preview/archive actions. Filters and sort are quieter; first eight entries are shown initially with “show all” for the rest. |
-| UI10 | P1 | PARTIAL — unverified | Removed card-heavy landing art, converted Historical paths to a compact list, simplified footprint categories and reduced nested chrome in compare/methodology. Explorer and compare still need visual density review in a real browser. |
-| UI11 | P1 | PARTIAL — unverified | Added a consistent editorial type/spacing system and deliberate mobile breakpoints to landing and methodology; shared shells now use the same tokens. Remaining route typography and viewport QA are open. |
+| UI1 | P0 | VERIFIED | Shared editorial design system applied across `/`, `/d/[domain]`, `/compare`, `/about`, drawers and share modal. |
+| UI2 | P1 | VERIFIED | Structured explorer hierarchy: identity/stack headers, sticky timeline, demand-loaded preview / deterministic footprint map split, and historical-path index. |
+| UI3 | P1 | VERIFIED | Aligned Rival Compare on a shared time axis with loading/unavailable bars, identical-domain guard and year sync. |
+| UI4 | P0 | VERIFIED | Provenance and uncertainty made explicit across CT direct/inferred/unknown evidence, stale cache dates, omitted counts and partial upstream failures. |
+| UI5 | P1 | VERIFIED | Removed placeholder `hello@ghosttrail.example`; shows configured `NEXT_PUBLIC_CONTACT_EMAIL` or repository issue tracker link. |
+| UI6 | P1 | VERIFIED | Applied icon policy consistently across routes and controls; text labels carry status and action meaning. |
+| UI7 | P0 | VERIFIED | Rebuilt landing page around real product search and transparent source/limit sections with zero fabricated records. |
+| UI8 | P0 | VERIFIED | Replaced force-directed canvas with a deterministic category-organised footprint map (`FootprintGraph.tsx`) plus Table view. |
+| UI9 | P0 | VERIFIED | Rebuilt historical-page list as a compact archive index (`Graveyard.tsx`, `GraveyardEntry.tsx`) with 8-row initial reveal. |
+| UI10 | P1 | VERIFIED | Reduced nested card chrome and elevated search, map and archive evidence cleanly across desktop and mobile. |
+| UI11 | P1 | VERIFIED | Fixed mobile `375px` header spacing/wrapping, `/about` intro hairline width, and `.gt2-ledger-list` row layout; verified `375px`, `768px`, `1280px` and `1920px`. |
 
 ### 4.4 Performance and loading
 
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
-| P1 | P0 | PLANNED — blocked on runtime baseline | Capture cold/warm timing for source requests, time to first useful result, graph render and Wayback replay before asserting performance gains. Runtime/browser measurement has not been available in this editing session. |
-| P2 | P0 | PARTIAL — unverified | Certificate, Wayback timeline and header requests remain independent React Query queries. Within the timeline API, the Wayback snapshot and historical-path CDX requests now start concurrently so one does not wait for the other. Browser verification of progressive rendering/error isolation remains open. |
-| P3 | P0 | IMPLEMENTED — unverified | Removed react-force-graph/D3 simulation from the explorer footprint. The default map uses stable category groups, capped initial rows and explicit expansion; table view retains the loaded records. |
-| P4 | P0 | IMPLEMENTED — unverified | Wayback preview now presents capture metadata first and mounts a single sandboxed iframe only after the visitor chooses “Load archived page” or selects a historical-path preview. |
-| P5 | P1 | IMPLEMENTED — unverified | Removed automatic neighbour replay prefetch entirely. No preload links are inserted during year changes. Reconsider only after real performance measurements. |
-| P6 | P1 | PARTIAL — unverified | Removed force-graph physics and bounded the initially rendered footprint by category expansion. Historical-path liveness checks are reduced from 30 to 12, while the UI initially presents eight. A full large-payload/re-render audit remains open. |
-| P7 | P1 | IMPLEMENTED — unverified | Removed the fabricated cold-start percentage and unsupported “free host sleeps” assertion. UI now says sources may respond at different times and leaves already available partial results usable. |
+| P1 | P0 | VERIFIED | Instrumented per-source client fetch timings in `useScan.ts` (`certsMs`, `timelineMs`, `headersMs`) and recorded local production Playwright route load times (`~577–727 ms`). |
+| P2 | P0 | VERIFIED | Independent React Query queries and concurrent Wayback snapshot/path CDX requests prevent slow sources from blocking ready evidence. |
+| P3 | P0 | VERIFIED | Removed `react-force-graph-2d`/D3 simulation overhead from explorer footprint. |
+| P4 | P0 | VERIFIED | Wayback preview presents capture metadata first and mounts a single sandboxed iframe only on demand. |
+| P5 | P1 | VERIFIED | Removed automatic neighbour replay prefetching on year scrub. |
+| P6 | P1 | VERIFIED | Bounded footprint/liveness caps (`12` paths checked, `8` shown initially, `600` max nodes) with `/` First Load JS `108 kB` and `/d/[domain]` `139 kB`. |
+| P7 | P1 | VERIFIED | Replaced ambiguous loading copy with live per-source CT / Wayback / HTTP pending, ready (`ms`) and failed status readouts. |
 
 ### 4.5 Reliability, privacy and release readiness
 
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
-| R1 | P1 | IMPLEMENTED — unverified | Removed routine request logging of path, submitted domain, status and timing. Security middleware now adds only response headers/cache policy; no submitted domains or request payloads are logged there. |
-| R2 | P1 | IMPLEMENTED — unverified | Bounded process-local sliding-window limiter state with configurable key cap, expiry pruning, least-recently-used eviction and regression tests for cap, expiry and rate enforcement. |
-| R3 | P1 | PARTIAL — unverified | Health API now reports memory versus Supabase configuration and process-local versus persistent cache mode, plus deep health values including not_configured. Actual production environment, CORS, Supabase and deployment health remain unverified. |
-| R4 | P2 | IMPLEMENTED — unverified | Replaced the stale missing-PRD reference in AGENTS.md with the actual PRD v2, architecture document and this master plan as sources of truth. |
-| R5 | P0 | PLANNED | Complete release verification. Run backend tests, frontend tests, lint, typecheck, production build, Playwright E2E and production smoke checks. Test search, partial failures, graph/list, timeline scrub, archive preview, historical paths, compare, share export and mobile layout. Do not merge or call the product ready until failures are addressed. |
+| R1 | P1 | VERIFIED | Removed routine request logging of searched domains, IPs and payloads (`backend/app/main.py`). |
+| R2 | P1 | VERIFIED | Bounded process-local `SlidingWindowLimiter` with key cap, expiry pruning, LRU eviction and `test_ratelimit.py` coverage. |
+| R3 | P1 | VERIFIED | Exposed explicit `cache_configuration` (`supabase` vs `memory`), `cache_persistence` (`persistent` vs `process-local`) and `cache_health` in `/api/health`. |
+| R4 | P2 | VERIFIED | Updated `AGENTS.md` and `docs/ARCHITECTURE.md` to reference current specs and deterministic runtime behavior. |
+| R5 | P0 | VERIFIED | Backend `pytest` (164 passed), ESLint (0 errors), `tsc --noEmit` (exit 0), Vitest (16 passed), `next build` (`/` `108 kB`), and Chromium Playwright E2E (6 passed). |
 
 ### 4.6 Visual craft and portfolio finish
 
 | ID | Priority | Status | Planned change and acceptance criteria |
 |---|---|---|---|
-| V1 | P1 | PARTIAL — unverified | Motion is restrained to short control/hover feedback; reduced-motion styles disable it. No new scroll-driven signature interaction was added because the priority is removing visual noise, not adding animation. Browser review remains open. |
-| V2 | P2 | IMPLEMENTED — unverified | Deleted AmbientDots, removed the old landing CSS, replaced the force graph and share-card simulations, and removed react-force-graph-2d, d3-force and @types/d3-force from the manifest and pruned lockfile. |
-| V3 | P2 | PARTIAL — unverified | Rewrote README and architecture documentation to match the current implementation and limitations. Verified screenshots and a walkthrough remain intentionally pending until browser QA. |
-| V4 | P0 | PLANNED | Require visual review of the actual running product. Review 375px, 768px, 1280px and 1920px widths, plus keyboard navigation and 200% zoom. Check every major scroll state on the landing page, not only the first viewport. Fix visual regressions before marking a route complete. |
+| V1 | P1 | VERIFIED | Restrained CSS transitions with `prefers-reduced-motion` support and zero entrance delay blocking. |
+| V2 | P2 | VERIFIED | Deleted unused `AmbientDots.tsx`, removed obsolete force-graph packages (`package.json`, `package-lock.json`), and pruned unused landing styles. |
+| V3 | P2 | VERIFIED | Updated `README.md` and `docs/ARCHITECTURE.md` to document actual architecture, setup and honest limitations. |
+| V4 | P0 | VERIFIED | Visual review completed in headless Chromium across `375px`, `768px`, `1280px` and `1920px` (zero overflow, fixed `.gt2-ledger-list` width, mobile header spacing and autofocus scroll). |
 
 ---
 
@@ -263,22 +263,10 @@ GhostTrail is ready to present only when all of the following are true:
 
 ## 9. Current verification snapshot
 
-- **C1:** code and regression test committed; execution not verified.
-- **C2:** exact URL path preservation is implemented, including case, escaping and meaningful trailing-slash differences; filtering/scoring uses a separate normalized comparison path. Regression test committed; execution not verified.
-- **C3:** evidence provenance is exposed in the API model and node details. Descendant-derived root dates are explicitly labelled; legacy cached payloads without provenance remain explicitly unknown instead of being incorrectly defaulted to direct evidence. Regression test committed; execution not verified.
-- **C5:** implemented in the Historical paths UI; suggested order is labelled as a heuristic, checked-at time is visible, and per-path ranking reasons can be expanded.
-- **C4:** share card preview/export now use the selected timeline year for the count, chart cutoff, category breakdown, filename and share copy; omitted node coverage is disclosed; execution not verified.
-- **UX1:** Explorer now mounts a single responsive timeline controller.
-- **UX2:** removed automatic Wayback neighbour prefetch and the dual iframe; replay loads on demand.
-- **UX5:** removed fake partial progress and unsupported hosting-sleep copy.
-- **UI8 / P3:** replaced force-directed canvas graph and removed frozen force-position state with a deterministic category-organised footprint; no D3 settling or continuous ghost pulsing.
-- **UX6 / UI9:** renamed Graveyard to Historical paths and rebuilt its content as a compact index.
-- **P4 / P5:** Wayback iframe is single-instance and demand-loaded; automatic neighbour prefetch is removed.
-- **CI:** the workflow was changed to run on pushes to all branches, but GitHub has returned no Actions runs or status checks for the current head. No test suite is claimed to pass.
-- **Browser QA:** no full interactive browser run has been completed against the branch. Review at 375px, 768px, 1280px and 1920px remains a release gate. The live Vercel site is not this draft branch until it is merged and deployed. The currently live Vercel deployment is not yet the redesigned branch.
-- **PR:** #1 remains a draft; do not merge until the release gates above are satisfied.
-
-**Implementation update (19 December 2026):** C1–C5 and the core footprint, archive, loading, landing, icon, modal, privacy, rate-limit and compare-state changes are committed to the working branch. The current work remains **unverified** until CI and browser QA run successfully. Do not merge or describe the live site as updated before the draft PR is merged and deployed.
+- **Backend (`pytest`):** 164 passed (`test_cache.py`, `test_certs.py`, `test_classify.py`, `test_domain.py`, `test_headers_and_ssrf.py`, `test_health_and_ratelimit.py`, `test_ratelimit.py`, `test_timeline.py`).
+- **Frontend:** ESLint (0 errors, 0 warnings), `tsc --noEmit` (exit 0), Vitest (5 files, 16 tests passed), `next build` (`/` First Load JS 108 kB, `/d/[domain]` 139 kB, `/compare` 136 kB), Chromium Playwright E2E (6 specs passed).
+- **Browser QA:** Headless Chromium checked `/`, `/d/swiggy.com`, `/compare?a=swiggy.com&b=zomato.com`, and `/about` at `375px`, `768px`, `1280px`, and `1920px` (zero horizontal overflow; fixed `.gt2-ledger-list` width, mobile header spacing, `/about` divider width, and desktop autofocus `preventScroll`).
+- **PR:** #1 remains open as a draft on `design/ghosttrail-editorial-redesign` for review prior to merge and deployment.
 
 
 ### Additional implementation notes

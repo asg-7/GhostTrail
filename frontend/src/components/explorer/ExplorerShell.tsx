@@ -31,7 +31,7 @@ interface ExplorerShellProps {
 export function ExplorerShell({ domain }: ExplorerShellProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { certs, timeline, headers, coldStart } = useScan(domain);
+  const { certs, timeline, headers, anyPending, coldStart, timings } = useScan(domain);
   const reducedMotion = useReducedMotion();
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -184,12 +184,24 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
       </header>
 
       <main className="gt2-tool-main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
-        {/* Global Notices */}
-        {coldStart && (
-          <p role="status" className="text-sm text-[var(--text-dim)]">
-            Some public sources are taking longer than usual. Results will appear as each source
-            responds; you can continue using the data already available.
-          </p>
+        {/* Live Source Status */}
+        {(anyPending || coldStart) && (
+          <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-dim)]">
+            <span>
+              {coldStart
+                ? "Public sources are responding slowly; available evidence renders as it arrives."
+                : "Reading public sources:"}
+            </span>
+            <span className="font-mono">
+              CT: {certs.isPending ? "reading…" : certs.error ? "failed" : timings.certsMs !== null ? `${timings.certsMs} ms` : "ready"}
+            </span>
+            <span className="font-mono">
+              Wayback: {timeline.isPending ? "reading…" : timeline.error ? "failed" : timings.timelineMs !== null ? `${timings.timelineMs} ms` : "ready"}
+            </span>
+            <span className="font-mono">
+              HTTP: {headers.isPending ? "reading…" : headers.error ? "failed" : timings.headersMs !== null ? `${timings.headersMs} ms` : "ready"}
+            </span>
+          </div>
         )}
 
         {(isStale ||

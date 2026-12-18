@@ -22,7 +22,7 @@ export default function AboutPage() {
           <h1>Public evidence.<br /><em>Clearly bounded.</em></h1>
           <p>
             GhostTrail is a digital-archaeology explorer. It connects public certificate records,
-            archived pages and present-day DNS/HTTP responses into one view of a domain's history.
+            archived pages and present-day DNS/HTTP responses into one view of a domain&apos;s history.
           </p>
         </div>
 
@@ -54,7 +54,7 @@ export default function AboutPage() {
               <h3>Public DNS and ordinary HTTP</h3>
               <p>
                 DNS checks use public resolvers. GhostTrail also makes limited ordinary HTTP
-                requests for the root site's public headers and to check a capped set of historical
+                requests for the root site&apos;s public headers and to check a capped set of historical
                 paths. These are not port scans or attempts to discover private services.
               </p>
             </article>
@@ -75,7 +75,7 @@ export default function AboutPage() {
             </p>
             <p>
               Historical page checks are limited to a selected set of archived paths. A response
-              can vary by network, region, access policy or the site's current configuration.
+              can vary by network, region, access policy or the site&apos;s current configuration.
             </p>
           </div>
         </section>
@@ -89,7 +89,7 @@ export default function AboutPage() {
             <article>
               <h3>First certificate seen is not creation date</h3>
               <p>
-                A hostname's date means the earliest public certificate record GhostTrail observed.
+                A hostname&apos;s date means the earliest public certificate record GhostTrail observed.
                 The hostname may have existed earlier. Certificate Transparency logs only became
                 widely available after 2013.
               </p>

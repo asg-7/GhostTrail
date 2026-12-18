@@ -72,13 +72,14 @@ html, body {
 ::selection { background: rgba(34, 211, 238, .22); color: var(--text); }
 a { text-decoration: none; }
 button, input { font: inherit; }
+.font-mono, code, kbd, pre { font-variant-numeric: tabular-nums slashed-zero; }
 
 .graph-vignette { background: radial-gradient(ellipse at 50% 48%, rgba(34,211,238,.04), rgba(14,17,23,.35) 55%, var(--bg)); }
 .floating-glass { background: var(--glass-bg); backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur)); border: 1px solid var(--border); }
 
 /* GhostTrail editorial system — restrained surfaces, evidence-led layout */
 .gt2-home {
-  min-height: 100vh;
+  min-height: 100svh;
   overflow: clip;
   background: var(--bg);
   color: var(--text);
@@ -127,6 +128,7 @@ button, input { font: inherit; }
   border: 1px solid #3b484e;
   border-radius: 6px;
   color: var(--text);
+  white-space: nowrap;
 }
 .gt2-nav .gt2-nav-cta:hover { border-color: var(--signal); color: var(--signal); }
 
@@ -244,9 +246,7 @@ button, input { font: inherit; }
 }
 .gt2-ledger-list { margin: 0; padding: 0; list-style: none; }
 .gt2-ledger-list li {
-  display: grid;
-  grid-template-columns: 38px minmax(0,1fr);
-  gap: 12px;
+  display: block;
   padding: 19px 0;
   border-top: 1px solid var(--border);
 }
@@ -376,9 +376,9 @@ button, input { font: inherit; }
 }
 @media (max-width: 640px) {
   .gt2-header, .gt2-hero, .gt2-reading, .gt2-closing, .gt2-footer { width: calc(100% - 36px); }
-  .gt2-header { min-height: 68px; }
-  .gt2-nav { gap: 14px; font-size: 11px; }
-  .gt2-nav .gt2-nav-cta { padding: 8px 9px; }
+  .gt2-header { min-height: 68px; gap: 12px; }
+  .gt2-nav { gap: 16px; font-size: 12px; }
+  .gt2-nav .gt2-nav-cta { display: none; }
   .gt2-hero { padding-block: 61px 66px; gap: 48px; }
   .gt2-hero h1 { margin-top: 22px; font-size: clamp(48px, 12vw, 68px); }
   .gt2-intro { font-size: 14px; line-height: 1.7; }
@@ -403,8 +403,8 @@ button, input { font: inherit; }
 }
 
 .gt2-about-main { width:min(1100px,calc(100% - 80px)); margin-inline:auto; padding:82px 0 70px; }
-.gt2-about-intro { max-width:760px; padding-bottom:66px; border-bottom:1px solid var(--border); }
-.gt2-about-intro h1 { margin:22px 0 20px; color:var(--text); font-size:clamp(52px,7vw,82px); line-height:.98; font-weight:560; letter-spacing:-.075em; }
+.gt2-about-intro { width: 100%; padding-bottom:66px; border-bottom:1px solid var(--border); }
+.gt2-about-intro h1 { max-width:760px; margin:22px 0 20px; color:var(--text); font-size:clamp(52px,7vw,82px); line-height:.98; font-weight:560; letter-spacing:-.075em; }
 .gt2-about-intro h1 em { color:var(--relic); font-style:normal; }
 .gt2-about-intro > p:last-child { max-width:680px; margin:0; color:var(--text-dim); font-size:15px; line-height:1.8; }
 .gt2-about-section { display:grid; grid-template-columns:minmax(220px,.72fr) minmax(0,1.28fr); gap:clamp(42px,8vw,105px); padding:48px 0; border-bottom:1px solid var(--border); }
@@ -431,7 +431,7 @@ button, input { font: inherit; }
 
 /* Shared shell for working product routes */
 .gt2-tool-shell {
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg);
   color: var(--text);
 }
