@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Shield } from "lucide-react";
-import { CATEGORY_COLOR_VARS } from "@/lib/colors";
 import type { HeadersResponse } from "@/lib/types";
 import { ApiClientError } from "@/lib/api";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -17,163 +15,134 @@ interface StackPillsProps {
   onRetry: () => void;
 }
 
-const SECURITY_HEADER_DOTS: {
+const SECURITY_HEADERS: {
   key: keyof HeadersResponse["security_headers"];
   label: string;
 }[] = [
   { key: "hsts", label: "HSTS" },
-  { key: "csp", label: "CSP" },
-  { key: "x_frame_options", label: "XFO" },
-  { key: "x_content_type_options", label: "nosniff" },
+  { key: "csp", label: "Content Security Policy" },
+  { key: "x_frame_options", label: "X-Frame-Options" },
+  { key: "x_content_type_options", label: "X-Content-Type-Options" },
   { key: "referrer_policy", label: "Referrer-Policy" },
   { key: "permissions_policy", label: "Permissions-Policy" },
 ];
 
-export function StackPills({
-  domain,
-  data,
-  isPending,
-  error,
-  onRetry,
-}: StackPillsProps) {
+const CATEGORY_LABELS: Record<
+  "cdn" | "server" | "hosting" | "framework" | "cms" | "platform",
+  string
+> = {
+  cdn: "CDN",
+  hosting: "Hosting",
+  platform: "Platform",
+  cms: "CMS",
+  framework: "Framework",
+  server: "Server",
+};
+
+export function StackPills({ domain, data, isPending, error, onRetry }: StackPillsProps) {
   const [rawOpen, setRawOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
 
   if (isPending) {
     return (
-      <div
-        aria-label="Loading stack headers"
-        className="flex items-center gap-2 overflow-x-auto py-1"
-      >
-        {Array.from({ length: 5 }, (_, idx) => (
-          <Skeleton key={idx} className="h-7 w-24 shrink-0 rounded-[var(--radius-pill)]" />
+      <div aria-label="Loading stack headers" className="flex items-center gap-2 overflow-x-auto py-1">
+        {Array.from({ length: 4 }, (_, idx) => (
+          <Skeleton key={idx} className="h-7 w-24 shrink-0 rounded-md" />
         ))}
       </div>
     );
   }
 
   if (error) {
-    const errMsg =
-      error instanceof ApiClientError ? error.message : "Couldn't read headers.";
-    return (
-      <Banner
-        tone="error"
-        message={errMsg || "Couldn't read headers."}
-        onRetry={onRetry}
-      />
-    );
+    const errMsg = error instanceof ApiClientError ? error.message : "Couldn't read headers.";
+    return <Banner tone="error" message={errMsg || "Couldn't read headers."} onRetry={onRetry} />;
   }
 
   if (!data || !data.reachable) {
     return (
-      <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text-dim)]">
-        <span className="font-mono text-[var(--text)]">{domain}</span> didn&apos;t respond to a
-        plain request.
-      </div>
+      <p className="border-t border-[var(--border)] py-3 text-xs text-[var(--text-dim)]">
+        <span className="font-mono text-[var(--text)]">{domain}</span> did not respond to a plain public HTTP request.
+      </p>
     );
   }
 
   const publicEntries = Object.entries(data.public_headers);
-  const presentSecCount = SECURITY_HEADER_DOTS.filter(
-    (item) => data.security_headers[item.key],
-  ).length;
-
-  const categoryTag: Record<"cdn" | "server" | "hosting" | "framework" | "cms" | "platform", string> = {
-    cdn: "CDN",
-    hosting: "HOST",
-    platform: "EDGE",
-    cms: "CMS",
-    framework: "FW",
-    server: "SRV",
-  };
+  const presentSecurity = SECURITY_HEADERS.filter((item) => data.security_headers[item.key]);
 
   return (
-    <div className="relative">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5">
+    <section aria-label="Public technology and header evidence" className="border-t border-[var(--border)] py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           {data.pills.length > 0 ? (
             data.pills.map((pill) => (
               <Tooltip key={pill.id} content={pill.evidence}>
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text)]">
-                  <span
-                    className="font-mono text-[10px]"
-                    style={{ color: CATEGORY_COLOR_VARS[pill.category] }}
-                  >
-                    {categoryTag[pill.category]}
-                  </span>
+                <span className="inline-flex items-baseline gap-1.5 text-xs text-[var(--text)]">
+                  <span className="text-[10px] text-[var(--text-dim)]">{CATEGORY_LABELS[pill.category]}</span>
                   <span>{pill.label}</span>
                 </span>
               </Tooltip>
             ))
           ) : (
-            <span className="text-xs text-[var(--text-dim)]">
-              No stack signatures detected in public headers
-            </span>
+            <span className="text-xs text-[var(--text-dim)]">No stack signatures detected in public headers.</span>
           )}
         </div>
 
-        <div className="flex w-full sm:w-auto flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0 text-xs text-[var(--text-dim)]">
-          <Tooltip content={`Security headers present (${presentSecCount}/6)`}>
-            <div className="inline-flex items-center gap-1.5">
-              <Shield className="h-3.5 w-3.5 text-[var(--text-dim)]" aria-hidden="true" />
-              <div className="flex items-center gap-1" aria-label={`Security headers present: ${presentSecCount} of 6`}>
-                {SECURITY_HEADER_DOTS.map((item) => {
-                  const present = data.security_headers[item.key];
-                  return (
-                    <span
-                      key={item.key}
-                      title={`${item.label}: ${present ? "present" : "missing"}`}
-                      className={`h-2 w-2 rounded-full border ${
-                        present
-                          ? "border-[var(--signal)] bg-[var(--signal)]"
-                          : "border-[var(--border)] bg-transparent"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          </Tooltip>
-
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-dim)]">
+          <button
+            type="button"
+            aria-expanded={securityOpen}
+            onClick={() => setSecurityOpen((open) => !open)}
+            className="underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--text)]"
+          >
+            Security headers {presentSecurity.length}/{SECURITY_HEADERS.length}
+            <span className="ml-1">· {securityOpen ? "Hide" : "Details"}</span>
+          </button>
           <span className="font-mono">
             {[data.http_version, data.response_ms !== null ? `${data.response_ms} ms` : null]
               .filter(Boolean)
               .join(" · ")}
           </span>
-
           {publicEntries.length > 0 && (
             <button
               type="button"
-              onClick={() => setRawOpen((o) => !o)}
+              onClick={() => setRawOpen((open) => !open)}
               aria-expanded={rawOpen}
-              className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs text-[var(--text)] hover:border-[var(--signal)]/50 cursor-pointer"
+              className="underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--text)]"
             >
-              <span>Raw public headers</span>
-              {rawOpen ? (
-                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
+              {rawOpen ? "Hide public headers" : "View public headers"}
             </button>
           )}
         </div>
       </div>
 
+      {securityOpen && (
+        <div className="mt-3 grid gap-x-6 gap-y-2 border-t border-[var(--border)] pt-3 text-xs sm:grid-cols-2">
+          {SECURITY_HEADERS.map((item) => {
+            const present = data.security_headers[item.key];
+            return (
+              <div key={item.key} className="flex items-center justify-between gap-3">
+                <span className="text-[var(--text-dim)]">{item.label}</span>
+                <span className={present ? "text-[var(--signal)]" : "text-[var(--text-dim)]"}>
+                  {present ? "Present" : "Not detected"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {rawOpen && publicEntries.length > 0 && (
-        <div
-          role="region"
-          aria-label="Raw public headers"
-          className="mt-2 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-3"
-        >
+        <div role="region" aria-label="Raw public headers" className="mt-3 border-t border-[var(--border)] pt-3">
           <div className="grid gap-1.5 font-mono text-xs sm:grid-cols-2">
-            {publicEntries.map(([k, v]) => (
-              <div key={k} className="truncate">
-                <span className="text-[var(--signal)]">{k}:</span>{" "}
-                <span className="text-[var(--text-dim)]">{v}</span>
+            {publicEntries.map(([key, value]) => (
+              <div key={key} className="min-w-0 break-all">
+                <span className="text-[var(--text)]">{key}:</span>{" "}
+                <span className="text-[var(--text-dim)]">{value}</span>
               </div>
             ))}
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -56,6 +56,7 @@ export interface CertNode {
   status: "active" | "ghost" | "unknown";
   first_cert_id: number | null;
   has_wildcard_cert: boolean;
+  evidence_origin?: "direct" | "descendant_inferred" | "none" | null;
 }
 
 export interface CertsResponse {
@@ -99,6 +100,7 @@ export interface ForgottenPage {
   archive_url: string;
   replay_url: string;
   score: number;
+  score_reasons?: string[];
   current: {
     state: PageState;
     status: number | null;

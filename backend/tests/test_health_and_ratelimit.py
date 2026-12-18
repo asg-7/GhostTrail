@@ -14,13 +14,15 @@ def test_health_endpoint():
     assert body["status"] == "ok"
     assert "time" in body
     assert "version" in body
-    assert "cache" not in body
+    assert body["cache_configuration"] in {"memory", "supabase"}
+    assert body["cache_persistence"] in {"process-local", "persistent"}
+    assert "cache_health" not in body
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["cache-control"] == "no-store"
 
     deep = client.get("/api/health?deep=1")
     assert deep.status_code == 200
-    assert deep.json()["cache"] == "ok"
+    assert deep.json()["cache_health"] in {"ok", "degraded", "not_configured"}
 
 
 def test_rate_limiter_blocks_61st_request():

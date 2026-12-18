@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { Button } from "./Button";
 
 interface BannerProps {
@@ -24,32 +23,38 @@ export function Banner({
     info: "border-[var(--border)] bg-[var(--surface)] text-[var(--text-dim)]",
   }[tone];
 
-  const iconColor = {
+  const toneLabel = {
+    error: "Error",
+    warn: "Warning",
+    relic: "Archive",
+    info: "Info",
+  }[tone];
+
+  const labelColour = {
     error: "text-[var(--danger)]",
     warn: "text-[var(--warn)]",
     relic: "text-[var(--relic)]",
     info: "text-[var(--signal)]",
   }[tone];
 
-  const Icon = tone === "info" || tone === "relic" ? Info : AlertTriangle;
-
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
       className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border px-3.5 py-2.5 text-sm ${toneStyles}`}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <Icon className={`h-4 w-4 shrink-0 ${iconColor}`} aria-hidden="true" />
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className={`shrink-0 pt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${labelColour}`}>
+          {toneLabel}
+        </span>
         <span className="leading-snug">
           {message}
           {retryAfterS ? ` (Retry after ${retryAfterS}s)` : ""}
         </span>
       </div>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex shrink-0 items-center gap-2">
         {action}
         {onRetry && (
           <Button variant="secondary" size="sm" onClick={onRetry}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
           </Button>
         )}

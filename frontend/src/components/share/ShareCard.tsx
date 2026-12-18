@@ -1,68 +1,49 @@
 "use client";
 
 import { useMemo } from "react";
-import { forceCenter, forceLink, forceManyBody, forceSimulation } from "d3-force";
 import { BUCKET_COLORS, NON_ROOT_BUCKETS, TOKENS } from "@/lib/colors";
 import { formatIsoDate, formatNumber, getSiteHost } from "@/lib/format";
 import { countAtYear } from "@/lib/year";
 import type { CertNode, CertsResponse, HeadersResponse, NonRootBucket, TimelineResponse } from "@/lib/types";
-import type { FrozenPositionMap } from "@/components/explorer/FootprintGraph";
 
 interface ShareCardProps {
   domain: string;
   certs?: CertsResponse;
   timeline?: TimelineResponse;
   headers?: HeadersResponse;
-  frozenPositions?: FrozenPositionMap;
+  selectedYear?: number;
   variant?: "landscape" | "portrait";
-}
-
-interface SimNode {
-  id: string;
-  x: number;
-  y: number;
-  bucket: CertNode["bucket"];
-  first_seen_year: number;
-  cert_count: number;
 }
 
 function computeMiniGraphPositions(
   nodes: CertNode[],
-  frozen?: FrozenPositionMap,
 ): Record<string, { x: number; y: number }> {
-  const hasAllFrozen =
-    frozen && nodes.length > 0 && nodes.every((n) => frozen[n.id] !== undefined);
-  if (hasAllFrozen && frozen) {
-    return frozen;
-  }
+  // A stable, category-aligned miniature. Never run a force simulation in
+  // the browser just to render a share preview.
+  const positions: Record<string, { x: number; y: number }> = {};
+  const root = nodes.find((node) => node.bucket === "root");
+  if (root) positions[root.id] = { x: 0, y: -62 };
 
-  const simNodes: SimNode[] = nodes.map((n, idx) => ({
-    id: n.id,
-    x: frozen?.[n.id]?.x ?? Math.cos(idx) * 40,
-    y: frozen?.[n.id]?.y ?? Math.sin(idx) * 40,
-    bucket: n.bucket,
-    first_seen_year: n.first_seen_year,
-    cert_count: n.cert_count,
-  }));
+  const categories: CertNode["bucket"][] = [
+    "customer",
+    "internal",
+    "infra",
+    "ghost",
+    "other",
+  ];
 
-  const idSet = new Set(simNodes.map((n) => n.id));
-  const simLinks = nodes
-    .filter((n) => n.parent && idSet.has(n.parent))
-    .map((n) => ({ source: n.parent as string, target: n.id }));
+  categories.forEach((bucket, groupIndex) => {
+    const group = nodes
+      .filter((node) => node.bucket === bucket)
+      .sort((a, b) => a.fqdn.localeCompare(b.fqdn))
+      .slice(0, 6);
+    const x = (groupIndex - 2) * 58;
+    group.forEach((node, index) => {
+      positions[node.id] = { x, y: -24 + index * 23 };
+    });
+  });
 
-  const sim = forceSimulation(simNodes)
-    .force("charge", forceManyBody<SimNode>().strength((d) => (d.bucket === "root" ? -120 : -24)))
-    .force("link", forceLink<SimNode, { source: string; target: string }>(simLinks).id((d) => d.id).distance(20))
-    .force("center", forceCenter(0, 0))
-    .stop();
-
-  for (let i = 0; i < 200; i++) sim.tick();
-
-  const out: Record<string, { x: number; y: number }> = {};
-  for (const n of simNodes) {
-    out[n.id] = { x: n.x, y: n.y };
-  }
-  return out;
+  return positions;
 }
 
 function MiniGraphSvg({
@@ -81,9 +62,13 @@ function MiniGraphSvg({
   accentColor: string;
 }) {
   const visible = useMemo(() => {
-    if (maxYear === null) return nodes.filter((n) => n.bucket === "root");
-    return nodes.filter((n) => n.bucket === "root" || n.first_seen_year <= maxYear);
-  }, [nodes, maxYear]);
+    if (maxYear === null) return nodes.filter((n) => n.bucket === "root" && positions[n.id]);
+    return nodes.filter(
+      (n) =>
+        Boolean(positions[n.id]) &&
+        (n.bucket === "root" || n.first_seen_year <= maxYear),
+    );
+  }, [nodes, maxYear, positions]);
 
   const coords = Object.values(positions);
   let minX = -50;
@@ -166,27 +151,39 @@ export function ShareCard({
   certs,
   timeline,
   headers,
-  frozenPositions,
+  selectedYear: selectedYearProp,
   variant = "landscape",
 }: ShareCardProps) {
+  const selectedYear =
+    selectedYearProp ?? certs?.years.last ?? timeline?.years.last ?? new Date().getUTCFullYear();
   const isLandscape = variant === "landscape";
   const cardW = isLandscape ? 1200 : 1080;
   const cardH = isLandscape ? 630 : 1350;
 
   const firstYear = certs?.years.first ?? timeline?.years.first ?? null;
-  const currentYear = certs?.years.last ?? timeline?.years.last ?? new Date().getUTCFullYear();
   const hasCerts = Boolean(certs && certs.years.first !== null);
   const n0 = hasCerts ? countAtYear(certs, firstYear) : null;
-  const n1 = hasCerts ? certs?.summary.total_subdomains ?? countAtYear(certs, currentYear) : null;
+  const n1 = hasCerts ? countAtYear(certs, selectedYear) : null;
 
   const positions = useMemo(
-    () => (certs?.nodes ? computeMiniGraphPositions(certs.nodes, frozenPositions) : {}),
-    [certs?.nodes, frozenPositions],
+    () => (certs?.nodes ? computeMiniGraphPositions(certs.nodes) : {}),
+    [certs?.nodes],
   );
 
+  const selectedBucketCounts = useMemo(() => {
+    const counts = Object.fromEntries(
+      NON_ROOT_BUCKETS.map((bucket) => [bucket.key, 0]),
+    ) as Record<NonRootBucket, number>;
+    for (const node of certs?.nodes ?? []) {
+      if (node.bucket !== "root" && node.first_seen_year <= selectedYear) {
+        counts[node.bucket] += 1;
+      }
+    }
+    return counts;
+  }, [certs?.nodes, selectedYear]);
   const bucketTotal = Math.max(
     1,
-    NON_ROOT_BUCKETS.reduce((acc, b) => acc + (certs?.summary.by_bucket[b.key] ?? 0), 0),
+    NON_ROOT_BUCKETS.reduce((acc, bucket) => acc + selectedBucketCounts[bucket.key], 0),
   );
 
   const topPills = (headers?.pills ?? []).slice(0, 4).map((p) => p.label);
@@ -340,7 +337,7 @@ export function ShareCard({
                   fontFamily: 'var(--font-jetbrains-mono), "JetBrains Mono", monospace',
                 }}
               >
-                {currentYear}
+                {selectedYear}
               </span>
               <span style={{ fontSize: "15px", color: TOKENS.textDim }}>
                 {n1 !== null ? `${formatNumber(n1)} subdomains` : "—"}
@@ -350,7 +347,7 @@ export function ShareCard({
               <MiniGraphSvg
                 nodes={certs.nodes}
                 positions={positions}
-                maxYear={currentYear}
+                maxYear={selectedYear}
                 width={miniW}
                 height={miniH}
                 accentColor={TOKENS.signal}
@@ -370,7 +367,7 @@ export function ShareCard({
         >
           {n0 !== null && n1 !== null
             ? `${formatNumber(n0)} subdomains → ${formatNumber(n1)} subdomains`
-            : `Archived trace · ${firstYear ?? "—"} → ${currentYear}`}
+            : `Archived trace · ${firstYear ?? "—"} → ${selectedYear}`}
         </div>
       </div>
 
@@ -378,6 +375,10 @@ export function ShareCard({
       <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
         {hasCerts && (
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <span style={{ color: TOKENS.textDim, fontSize: "11px" }}>
+              Loaded hostnames by group in {selectedYear}
+              {certs?.omitted.count ? " · some names omitted from this result" : ""}
+            </span>
             <div
               style={{
                 display: "flex",
@@ -389,7 +390,7 @@ export function ShareCard({
               }}
             >
               {NON_ROOT_BUCKETS.map((b) => {
-                const count = certs?.summary.by_bucket[b.key as NonRootBucket] ?? 0;
+                const count = selectedBucketCounts[b.key as NonRootBucket];
                 const pct = (count / bucketTotal) * 100;
                 if (pct <= 0) return null;
                 return (

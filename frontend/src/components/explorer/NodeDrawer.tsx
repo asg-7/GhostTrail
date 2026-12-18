@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy, ExternalLink, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { NON_ROOT_BUCKETS } from "@/lib/colors";
 import type { CertNode } from "@/lib/types";
 import { Chip } from "@/components/ui/Chip";
+import { useModalA11y } from "@/hooks/useModalA11y";
 
 interface NodeDrawerProps {
   node: CertNode | null;
@@ -15,6 +15,9 @@ const BUCKET_META_MAP = Object.fromEntries(NON_ROOT_BUCKETS.map((b) => [b.key, b
 
 export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useModalA11y(Boolean(node), onClose, dialogRef);
 
   if (!node) return null;
 
@@ -38,18 +41,32 @@ export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
     if (!node) return;
     try {
       await navigator.clipboard.writeText(node.fqdn);
+      setCopyError(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // ignore clipboard errors
+      setCopied(false);
+      setCopyError(true);
     }
   }
 
   return (
-    <aside
-      aria-label={`Details for ${node.fqdn}`}
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto rounded-t-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl lg:inset-y-0 lg:left-auto lg:right-0 lg:w-96 lg:max-h-none lg:rounded-none lg:rounded-l-[var(--radius-panel)]"
-    >
+    <>
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-40 bg-black/45"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      />
+      <aside
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Details for ${node.fqdn}`}
+        tabIndex={-1}
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[75vh] overflow-y-auto rounded-t-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl outline-none lg:inset-y-0 lg:left-auto lg:right-0 lg:w-96 lg:max-h-none lg:rounded-none lg:rounded-l-[var(--radius-panel)]"
+      >
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2">
@@ -59,26 +76,33 @@ export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
             <button
               type="button"
               onClick={copyFqdn}
-              aria-label="Copy hostname"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--signal)] cursor-pointer"
+              className="shrink-0 text-xs text-[var(--text-dim)] underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--signal)]"
             >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-[var(--signal)]" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
+              {copied ? "Copied" : copyError ? "Copy unavailable" : "Copy hostname"}
             </button>
           </div>
           <Chip tone={isGhost ? "neutral" : "signal"}>{bucketLabel}</Chip>
+          {node.evidence_origin === "descendant_inferred" && (
+            <p className="max-w-[25rem] text-xs leading-relaxed text-[var(--text-dim)]">
+              No certificate was recorded for this root domain. Its displayed dates are inferred
+              from certificates issued to subdomains.
+            </p>
+          )}
+          {node.bucket === "root" && node.evidence_origin === null && (
+            <p className="max-w-[25rem] text-xs leading-relaxed text-[var(--text-dim)]">
+              Evidence provenance is unavailable in this cached response. Refresh the trace for
+              current direct-versus-inferred certificate details.
+            </p>
+          )}
         </div>
 
         <button
           type="button"
           onClick={onClose}
           aria-label="Close node details"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
+          className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          Close
         </button>
       </div>
 
@@ -130,7 +154,6 @@ export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
           className="inline-flex min-h-11 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--signal)] hover:border-[var(--signal)]"
         >
           <span>View on crt.sh</span>
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
         <a
           href={waybackHref}
@@ -139,7 +162,6 @@ export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
           className="inline-flex min-h-11 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--relic)] hover:border-[var(--relic)]"
         >
           <span>Open in Wayback</span>
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
         {!isGhost && node.resolves === true && (
           <a
@@ -149,10 +171,10 @@ export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
             className="inline-flex min-h-11 items-center justify-between rounded-[var(--radius-control)] border border-[var(--border)] bg-transparent px-3.5 text-sm text-[var(--text-dim)] hover:text-[var(--text)]"
           >
             <span>Visit live site</span>
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

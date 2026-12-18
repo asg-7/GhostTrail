@@ -75,7 +75,11 @@ describe("Sprint B components", () => {
       },
     ];
     render(<TimePreview domain="swiggy.com" snapshots={snaps} year={2017} />);
-    expect(screen.getByText("No snapshot in 2017. Showing 2015.")).toBeInTheDocument();
+    expect(screen.getByText(/No capture exists for 2017; showing the nearest earlier capture from 2015\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load archived page" })).toBeInTheDocument();
+    expect(screen.queryByTitle(/Archived homepage of swiggy\.com/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load archived page" }));
+    expect(screen.getByTitle("Archived homepage of swiggy.com in 2015")).toBeInTheDocument();
   });
 
   it("NodeTable selects row via keyboard Enter", () => {

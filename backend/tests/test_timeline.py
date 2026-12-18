@@ -43,7 +43,10 @@ async def test_timeline_merge_and_forgotten_pages():
         return [
             ["http://swiggy.com/", "20150101000000"],
             ["http://swiggy.com/careers/", "20150301000000"],
+            ["http://swiggy.com/Careers/", "20150401000000"],
+            ["http://swiggy.com/Careers", "20150402000000"],
             ["http://swiggy.com/static/app.js", "20150301000000"],
+            ["http://swiggy.com/STATIC/app.js", "20150301000000"],
             ["http://swiggy.com/_next/data/x", "20200101000000"],
             ["http://swiggy.com/old-promo", "20170601000000"],
             ["http://swiggy.com/about", "20160501000000"],
@@ -51,7 +54,21 @@ async def test_timeline_merge_and_forgotten_pages():
         ]
 
     async def fake_live(url: str, _host: str):
-        if url.endswith("/careers"):
+        if url.endswith("/Careers/"):
+            return ForgottenPageCurrent(
+                state="gone",
+                status=410,
+                location=None,
+                checked_at="2026-01-01T00:00:00Z",
+            )
+        if url.endswith("/Careers"):
+            return ForgottenPageCurrent(
+                state="alive",
+                status=200,
+                location=None,
+                checked_at="2026-01-01T00:00:00Z",
+            )
+        if url.endswith("/careers/"):
             return ForgottenPageCurrent(
                 state="redirected",
                 status=301,
@@ -78,14 +95,24 @@ async def test_timeline_merge_and_forgotten_pages():
     assert resp.snapshots[0].replay_url.endswith("if_/http://swiggy.com/")
 
     paths = [fp.path for fp in resp.forgotten_pages]
-    assert "/careers" in paths
+    assert "/careers/" in paths
+    assert "/Careers/" in paths
+    assert "/Careers" in paths
     assert "/old-promo" in paths
     assert "/static/app.js" not in paths
+    assert "/STATIC/app.js" not in paths
     assert "/_next/data/x" not in paths
     by_path = {fp.path: fp for fp in resp.forgotten_pages}
-    assert by_path["/careers"].current is not None
+    assert by_path["/careers/"].current is not None
     assert by_path["/careers"].current.state == "redirected"
+    assert by_path["/Careers/"].url == "https://swiggy.com/Careers/"
+    assert by_path["/Careers/"].archive_url.endswith("/http://swiggy.com/Careers/")
+    assert by_path["/Careers/"].current is not None
+    assert by_path["/Careers"].current.state == "gone"
     assert by_path["/old-promo"].current is not None
     assert by_path["/old-promo"].current.state == "gone"
+    assert "Contains a commonly useful section name" in by_path["/careers/"].score_reasons
+    assert "Archived at least 10 years ago" in by_path["/careers/"].score_reasons
+    assert resp.stats.paths_checked <= 12
     assert by_path["/about"].current is not None
     assert by_path["/about"].current.state == "blocked"

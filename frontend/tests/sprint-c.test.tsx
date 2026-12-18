@@ -47,11 +47,11 @@ describe("Sprint C components", () => {
     expect(screen.getByText("/careers")).toBeInTheDocument();
     expect(screen.getByText("/about")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Gone (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: /Unavailable 1/ }));
     expect(screen.getByText("/careers")).toBeInTheDocument();
     expect(screen.queryByText("/about")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Preview snapshot/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Preview capture/i }));
     expect(onOpen).toHaveBeenCalledWith(pages[0]);
   });
 

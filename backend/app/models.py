@@ -60,6 +60,7 @@ class CertNode(BaseModel):
     status: NodeStatus
     first_cert_id: int | None
     has_wildcard_cert: bool
+    evidence_origin: Literal["direct", "descendant_inferred", "none"] | None = None
 
 
 class YearsRange(BaseModel):
@@ -130,6 +131,7 @@ class ForgottenPage(BaseModel):
     archive_url: str
     replay_url: str
     score: int
+    score_reasons: list[str] = Field(default_factory=list)
     current: ForgottenPageCurrent | None
 
 
@@ -199,4 +201,6 @@ class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     time: str
     version: str
-    cache: Literal["ok", "degraded"] | None = None
+    cache_configuration: Literal["supabase", "memory"]
+    cache_persistence: Literal["persistent", "process-local"]
+    cache_health: Literal["ok", "degraded", "not_configured"] | None = None

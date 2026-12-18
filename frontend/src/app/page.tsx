@@ -1,102 +1,136 @@
 import Link from "next/link";
 import { SearchBar } from "@/components/search/SearchBar";
-import { ExampleChips } from "@/components/search/ExampleChips";
-import { AmbientDots } from "@/components/landing/AmbientDots";
+
+const QUICK_STARTS = ["github.com", "vercel.com", "wikipedia.org"];
 
 export default function LandingPage() {
   return (
-    <div className="relative min-h-screen flex flex-col overflow-x-hidden">
-      <AmbientDots />
-
-      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link
-          href="/"
-          className="font-mono text-sm font-semibold tracking-[0.16em] text-[var(--text)] hover:text-[var(--signal)] transition-colors"
-        >
-          GHOSTTRAIL
+    <div className="gt2-home">
+      <header className="gt2-header">
+        <Link href="/" className="gt2-wordmark" aria-label="GhostTrail home">
+          <span className="gt2-mark" aria-hidden="true">G</span>
+          <span>GhostTrail</span>
         </Link>
-        <nav aria-label="Primary" className="flex items-center gap-6 text-sm text-[var(--text-dim)]">
-          <Link href="/compare" className="hover:text-[var(--text)] transition-colors">
-            Compare
-          </Link>
-          <Link href="/about" className="hover:text-[var(--text)] transition-colors">
-            About
-          </Link>
+        <nav aria-label="Primary navigation" className="gt2-nav">
+          <Link href="/compare">Compare</Link>
+          <Link href="/about">Methodology</Link>
+          <a href="#trace" className="gt2-nav-cta">Trace a domain</a>
         </nav>
       </header>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-16">
-        <section className="text-center space-y-5">
-          <h1 className="text-4xl font-semibold tracking-tight text-[var(--text)] sm:text-5xl">
-            See the ghost of any website.
-          </h1>
-          <p className="mx-auto max-w-xl text-base text-[var(--text-dim)] sm:text-lg">
-            Drop in a domain. Watch its public footprint and its homepage grow up — together.
-          </p>
+      <main>
+        <section className="gt2-hero" id="trace">
+          <div className="gt2-hero-copy">
+            <p className="gt2-eyebrow">A field guide to the public web</p>
+            <h1>Websites change.<br /><em>The record remains.</em></h1>
+            <p className="gt2-intro">
+              Follow the public evidence behind a domain: the hostnames its certificates revealed,
+              the pages the Internet Archive preserved, and what still responds today.
+            </p>
 
-          <div className="mx-auto max-w-xl pt-3">
-            <SearchBar autoFocusDesktop placeholder="swiggy.com" buttonLabel="Trace it" />
+            <div className="gt2-search">
+              <p className="gt2-search-label">ENTER A PUBLIC DOMAIN</p>
+              <SearchBar
+                autoFocusDesktop
+                placeholder="example.com"
+                buttonLabel="Trace domain"
+                ariaLabel="Enter a public domain to trace"
+              />
+              <div className="gt2-quick-starts">
+                <span>Try a domain</span>
+                {QUICK_STARTS.map((domain) => (
+                  <Link key={domain} href={`/d/${domain}`}>{domain}</Link>
+                ))}
+              </div>
+            </div>
+
+            <p className="gt2-assurance">
+              Public records only. No port scanning, brute-forcing or private endpoints.
+            </p>
           </div>
 
-          <div className="pt-1">
-            <ExampleChips />
+          <aside className="gt2-ledger" aria-labelledby="gt2-ledger-title">
+            <div className="gt2-ledger-heading">
+              <div>
+                <p>THE EVIDENCE</p>
+                <h2 id="gt2-ledger-title">Three records.<br />One history.</h2>
+              </div>
+              <span>01—03</span>
+            </div>
+            <ol className="gt2-ledger-list">
+              <li>
+                <span className="gt2-ledger-number">01</span>
+                <div>
+                  <h3>Certificate transparency</h3>
+                  <p>Public hostnames and the first certificates observed for them.</p>
+                  <small>crt.sh · Certspotter</small>
+                </div>
+              </li>
+              <li>
+                <span className="gt2-ledger-number">02</span>
+                <div>
+                  <h3>Archived pages</h3>
+                  <p>Homepage snapshots and historical paths preserved by the Internet Archive.</p>
+                  <small>Wayback Machine</small>
+                </div>
+              </li>
+              <li>
+                <span className="gt2-ledger-number">03</span>
+                <div>
+                  <h3>Present-day responses</h3>
+                  <p>Public DNS answers and limited ordinary HTTP checks.</p>
+                  <small>DNS · HTTP headers</small>
+                </div>
+              </li>
+            </ol>
+            <p className="gt2-ledger-foot">GhostTrail connects these records without actively scanning a target.</p>
+          </aside>
+        </section>
+
+        <section className="gt2-reading" id="how-it-works">
+          <div className="gt2-reading-heading">
+            <p className="gt2-eyebrow">How to read a domain</p>
+            <h2>Past, present,<br />and the names in between.</h2>
+          </div>
+          <div className="gt2-reading-rows">
+            <article>
+              <span>01 / INFRASTRUCTURE</span>
+              <h3>What names appeared?</h3>
+              <p>Explore public hostnames found in certificate logs. Follow their hierarchy and see which names still resolve.</p>
+            </article>
+            <article>
+              <span>02 / HISTORY</span>
+              <h3>What did the site preserve?</h3>
+              <p>Move through archived homepages and inspect paths that appeared in historical captures.</p>
+            </article>
+            <article>
+              <span>03 / COMPARISON</span>
+              <h3>How does it compare?</h3>
+              <p>Place two public domains on the same timeline and compare their certificate footprints and archived histories.</p>
+            </article>
           </div>
         </section>
 
-        <section
-          aria-labelledby="how-it-works-heading"
-          className="mt-16 grid gap-8 border-t border-[var(--border)] pt-8 sm:grid-cols-3"
-        >
-          <h2 id="how-it-works-heading" className="sr-only">
-            How it works
-          </h2>
-          <div className="space-y-1.5">
-            <div className="font-mono text-xs text-[var(--signal)]">01 · Certificates</div>
-            <p className="text-sm leading-relaxed text-[var(--text-dim)]">
-              Reads public Certificate Transparency logs to map subdomains and surface non-resolving
-              ghost hosts.
-            </p>
+        <section className="gt2-closing">
+          <div>
+            <p className="gt2-eyebrow">Built for curiosity, not intrusion</p>
+            <h2>Read the trail.<br /><em>Respect the boundary.</em></h2>
+            <p>GhostTrail uses public Certificate Transparency records, public web archives, DNS and limited ordinary HTTP requests. It does not probe ports or brute-force hidden hosts.</p>
           </div>
-          <div className="space-y-1.5">
-            <div className="font-mono text-xs text-[var(--relic)]">02 · Time Machine</div>
-            <p className="text-sm leading-relaxed text-[var(--text-dim)]">
-              Scrub a shared year slider to watch archived Wayback Machine homepages and
-              infrastructure evolve together.
-            </p>
+          <div className="gt2-closing-links">
+            <Link href="/about">Read the methodology <span aria-hidden="true">↗</span></Link>
+            <Link href="/compare?a=github.com&b=vercel.com">Compare two domains <span aria-hidden="true">↗</span></Link>
           </div>
-          <div className="space-y-1.5">
-            <div className="font-mono text-xs text-[var(--text)]">03 · Share</div>
-            <p className="text-sm leading-relaxed text-[var(--text-dim)]">
-              Export a clean Then-vs-Now snapshot card or race two rival domains side by side.
-            </p>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="passive-heading"
-          className="mt-10 border-t border-[var(--border)] pt-6 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:gap-8"
-        >
-          <h2 id="passive-heading" className="shrink-0 font-mono text-xs font-medium text-[var(--text)]">
-            Passive by design
-          </h2>
-          <p className="text-sm text-[var(--text-dim)] leading-relaxed">
-            GhostTrail never port-scans, brute-forces subdomains, or probes private endpoints. It
-            reads public Certificate Transparency logs, public Internet Archive captures, public DNS
-            records, and one ordinary HTTP request for public headers.
-          </p>
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-[var(--border)] py-6 text-center text-xs text-[var(--text-dim)] px-4">
-        <div className="mx-auto max-w-5xl space-y-1.5">
-          <p>
-            Passive, public data only: Certificate Transparency logs, the Wayback Machine, and one
-            ordinary HTTP request. No scanning, no brute-forcing.
-          </p>
-          <p>
-            Certificate data: crt.sh / Certificate Transparency · Archives: Internet Archive Wayback
-            Machine
-          </p>
+      <footer className="gt2-footer">
+        <Link href="/" className="gt2-wordmark"><span className="gt2-mark" aria-hidden="true">G</span><span>GhostTrail</span></Link>
+        <p>Digital archaeology from public records.</p>
+        <div>
+          <Link href="/compare">Compare</Link>
+          <Link href="/about">Methodology</Link>
+          <a href="https://github.com/asg-7/GhostTrail" target="_blank" rel="noreferrer">GitHub</a>
         </div>
       </footer>
     </div>

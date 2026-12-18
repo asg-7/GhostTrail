@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import type { ForgottenPage } from "@/lib/types";
-import { Chip } from "@/components/ui/Chip";
 import { GraveyardEntry } from "./GraveyardEntry";
 
 interface GraveyardProps {
@@ -10,86 +9,120 @@ interface GraveyardProps {
   onOpenInTimeMachine: (page: ForgottenPage) => void;
 }
 
-type FilterKey = "all" | "gone" | "redirected" | "alive" | "unchecked";
-type SortKey = "score" | "oldest";
+type FilterKey = "all" | "gone" | "redirected" | "alive" | "other";
+type SortKey = "heuristic" | "oldest";
+
+const PAGE_LIMIT = 8;
 
 export function Graveyard({ pages, onOpenInTimeMachine }: GraveyardProps) {
   const [filter, setFilter] = useState<FilterKey>("all");
-  const [sort, setSort] = useState<SortKey>("score");
+  const [sort, setSort] = useState<SortKey>("heuristic");
+  const [showAll, setShowAll] = useState(false);
 
   const counts = useMemo(() => {
-    const c = { all: pages.length, gone: 0, redirected: 0, alive: 0, unchecked: 0 };
-    for (const p of pages) {
-      if (!p.current) c.unchecked += 1;
-      else if (p.current.state === "gone") c.gone += 1;
-      else if (p.current.state === "redirected") c.redirected += 1;
-      else if (p.current.state === "alive") c.alive += 1;
+    const value = { all: pages.length, gone: 0, redirected: 0, alive: 0, other: 0 };
+    for (const page of pages) {
+      const state = page.current?.state;
+      if (state === "gone") value.gone += 1;
+      else if (state === "redirected") value.redirected += 1;
+      else if (state === "alive") value.alive += 1;
+      else value.other += 1;
     }
-    return c;
+    return value;
   }, [pages]);
 
   const filtered = useMemo(() => {
-    const base = pages.filter((p) => {
+    const matching = pages.filter((page) => {
+      const state = page.current?.state;
       if (filter === "all") return true;
-      if (filter === "unchecked") return p.current === null;
-      return p.current?.state === filter;
+      if (filter === "other") return !state || state === "blocked" || state === "error";
+      return state === filter;
     });
-    return [...base].sort((a, b) => {
-      if (sort === "oldest") {
-        return a.first_seen.localeCompare(b.first_seen) || b.score - a.score;
-      }
+    return [...matching].sort((a, b) => {
+      if (sort === "oldest") return a.first_seen.localeCompare(b.first_seen);
       return b.score - a.score || a.first_seen.localeCompare(b.first_seen);
     });
   }, [pages, filter, sort]);
 
+  const visible = showAll ? filtered : filtered.slice(0, PAGE_LIMIT);
+
   if (pages.length === 0) {
-    return <p className="text-sm text-[var(--text-dim)]">No forgotten pages found.</p>;
+    return (
+      <div className="border-t border-[var(--border)] py-6 text-sm text-[var(--text-dim)]">
+        No archived page paths were found for this domain.
+      </div>
+    );
   }
 
+  const filters: [FilterKey, string, number][] = [
+    ["all", "All", counts.all],
+    ["gone", "Unavailable", counts.gone],
+    ["redirected", "Redirects", counts.redirected],
+    ["alive", "Responding", counts.alive],
+    ["other", "Other / unchecked", counts.other],
+  ];
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter graveyard pages">
-          {(
-            [
-              ["all", `All (${counts.all})`],
-              ["gone", `Gone (${counts.gone})`],
-              ["redirected", `Redirected (${counts.redirected})`],
-              ["alive", `Still alive (${counts.alive})`],
-              ["unchecked", `Unchecked (${counts.unchecked})`],
-            ] as [FilterKey, string][]
-          ).map(([key, label]) => (
-            <Chip key={key} active={filter === key} onClick={() => setFilter(key)}>
-              {label}
-            </Chip>
+    <div className="border-t border-[var(--border)]">
+      <div className="flex flex-col gap-3 border-b border-[var(--border)] py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-label="Filter historical paths">
+          {filters.map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => {
+                setFilter(key);
+                setShowAll(false);
+              }}
+              className={`text-xs transition-colors ${filter === key ? "font-semibold text-[var(--text)] underline decoration-[var(--relic)] underline-offset-4" : "text-[var(--text-dim)] hover:text-[var(--text)]"}`}
+            >
+              {label} <span className="font-mono text-[var(--text-dim)]">{count}</span>
+            </button>
           ))}
         </div>
 
         <label className="inline-flex items-center gap-2 text-xs text-[var(--text-dim)]">
-          <span>Sort</span>
+          <span>Order</span>
           <select
-            aria-label="Sort graveyard pages"
+            aria-label="Order historical paths"
             value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="h-8 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
+            onChange={(event) => setSort(event.target.value as SortKey)}
+            className="h-8 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
           >
-            <option value="score">Most notable</option>
-            <option value="oldest">Oldest first</option>
+            <option value="heuristic">Suggested order (heuristic)</option>
+            <option value="oldest">Oldest capture first</option>
           </select>
         </label>
       </div>
 
+      <p className="py-2 text-xs leading-relaxed text-[var(--text-dim)]">
+        Paths are discovered from public Wayback captures. The suggested order is a simple URL-and-age heuristic, not a measure of importance. Status reflects one recent ordinary request and may differ by region or access policy.
+      </p>
+
       {filtered.length === 0 ? (
-        <p className="text-sm text-[var(--text-dim)]">No pages match this filter.</p>
+        <p className="py-5 text-sm text-[var(--text-dim)]">No archived paths match this filter.</p>
       ) : (
-        <div className="divide-y divide-[var(--border)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]">
-          {filtered.map((page) => (
+        <div>
+          {visible.map((page) => (
             <GraveyardEntry
               key={page.path}
               page={page}
               onOpenInTimeMachine={onOpenInTimeMachine}
             />
           ))}
+        </div>
+      )}
+
+      {filtered.length > PAGE_LIMIT && (
+        <div className="border-t border-[var(--border)] py-3">
+          <button
+            type="button"
+            onClick={() => setShowAll((current) => !current)}
+            className="text-xs text-[var(--signal)] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--signal)]"
+          >
+            {showAll ? "Show fewer paths" : `Show all ${filtered.length} paths`}
+          </button>
         </div>
       )}
     </div>

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
 import { normalizeClientDomain } from "@/lib/domain";
 import { Button } from "@/components/ui/Button";
 
@@ -66,10 +65,6 @@ export function SearchBar({
           compact ? "p-1" : "p-1.5"
         }`}
       >
-        <Search
-          className={`shrink-0 text-[var(--text-dim)] ${compact ? "ml-2 h-4 w-4" : "ml-3 h-4 w-4"}`}
-          aria-hidden="true"
-        />
         <input
           ref={inputRef}
           type="text"

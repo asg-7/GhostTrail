@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import json
 import logging
-import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -16,8 +14,6 @@ from .routers import certs, headers, health, summary, timeline
 
 settings = get_settings()
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
-logger = logging.getLogger("ghosttrail.http")
-
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -50,20 +46,11 @@ def create_app() -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=1024)
 
     @app.middleware("http")
-    async def security_and_logging_middleware(request: Request, call_next) -> Response:
-        start = time.perf_counter()
+    async def security_headers_middleware(request: Request, call_next) -> Response:
         response = await call_next(request)
-        elapsed_ms = int((time.perf_counter() - start) * 1000)
         response.headers["X-Content-Type-Options"] = "nosniff"
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
-        log_record = {
-            "path": request.url.path,
-            "host": request.query_params.get("domain", ""),
-            "status": response.status_code,
-            "ms": elapsed_ms,
-        }
-        logger.info(json.dumps(log_record))
         return response
 
     app.include_router(health.router)

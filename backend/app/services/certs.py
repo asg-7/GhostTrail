@@ -54,13 +54,15 @@ class _NameAgg:
     last_not_after: str
     first_cert_id: int | None
     has_wildcard_cert: bool = False
+    # Exact deduplication is safe here because each upstream source caps the
+    # records returned for a domain (MAX_CERT_ROWS). Keeping all distinct keys
+    # avoids silently inflating counts when duplicate rows occur after key 50.
     _dedup_keys: set[str] = field(default_factory=set)
-    _extra_count: int = 0
     issuers: Counter[str] = field(default_factory=Counter)
 
     @property
     def cert_count(self) -> int:
-        return len(self._dedup_keys) + self._extra_count
+        return len(self._dedup_keys)
 
     def add_cert(
         self,
@@ -72,12 +74,8 @@ class _NameAgg:
         not_after: str,
         is_wildcard: bool,
     ) -> None:
-        if len(self._dedup_keys) < 50:
-            if dedup_key not in self._dedup_keys:
-                self._dedup_keys.add(dedup_key)
-                self.issuers[issuer] += 1
-        elif dedup_key not in self._dedup_keys:
-            self._extra_count += 1
+        if dedup_key not in self._dedup_keys:
+            self._dedup_keys.add(dedup_key)
             self.issuers[issuer] += 1
 
         if not_before < self.first_seen:
@@ -335,6 +333,7 @@ async def build_certs_response(
                 status="unknown",
                 first_cert_id=None,
                 has_wildcard_cert=False,
+                evidence_origin="none",
             )
             empty_by_bucket: dict[NonRootBucket, int] = {b: 0 for b in _NON_ROOT_BUCKETS}
             payload = CertsResponse(
@@ -376,8 +375,10 @@ async def build_certs_response(
                 {**entry.payload, "cache": entry.meta(hit=False, stale=False).model_dump()}
             )
 
-        # Ensure root node exists
-        if host not in aggs:
+        # Ensure root node exists. If the root itself had no certificate,
+        # the displayed date range is inferred from descendant certificate records.
+        root_was_inferred = host not in aggs
+        if root_was_inferred:
             earliest_first = min(a.first_seen for a in aggs.values())
             latest_after = max(a.last_not_after for a in aggs.values())
             aggs[host] = _NameAgg(
@@ -442,6 +443,9 @@ async def build_certs_response(
                     status=status,
                     first_cert_id=agg.first_cert_id,
                     has_wildcard_cert=agg.has_wildcard_cert,
+                    evidence_origin=(
+                        "descendant_inferred" if is_root and root_was_inferred else "direct"
+                    ),
                 )
             )
             if bucket != "root":

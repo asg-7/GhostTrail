@@ -152,22 +152,53 @@ def _normalize_forgotten_path(raw_url: str, host: str) -> str | None:
     if parsed.query.count("=") > 2:
         return None
 
-    decoded = unquote(parsed.path or "/")
-    path = decoded.lower().strip()
-    if not path.startswith("/"):
-        path = f"/{path}"
-    while "//" in path:
-        path = path.replace("//", "/")
-    if len(path) > 1:
-        path = path.rstrip("/")
-    segments = [s for s in path.split("/") if s]
+    # Preserve the exact URL path (including case, escaping, repeated separators,
+    # and a meaningful trailing slash) for requests and archive output.
+    path = parsed.path or "/"
+
+    comparison_path = _path_for_matching(path)
+    segments = [s for s in comparison_path.split("/") if s]
     if len(segments) > 4:
         return None
     return path
 
 
+def _path_for_matching(path: str) -> str:
+    """Return a normalized, case-insensitive path for filtering and scoring only."""
+    comparison_path = unquote(path).lower().strip()
+    if not comparison_path.startswith("/"):
+        comparison_path = f"/{comparison_path}"
+    while "//" in comparison_path:
+        comparison_path = comparison_path.replace("//", "/")
+    if len(comparison_path) > 1:
+        comparison_path = comparison_path.rstrip("/")
+    return comparison_path
+
+def _path_score_reasons(path: str, first_seen_year: int, current_year: int) -> list[str]:
+    comparison_path = _path_for_matching(path)
+    segments = [segment for segment in comparison_path.split("/") if segment]
+    reasons: list[str] = []
+
+    if any(segment in _HIGH_VALUE_SEGMENTS for segment in segments):
+        reasons.append("Contains a commonly useful section name")
+    if len(segments) == 1:
+        reasons.append("Short, one-level path")
+    elif len(segments) == 2:
+        reasons.append("Shallow, two-level path")
+
+    age_years = max(0, current_year - first_seen_year)
+    age_band = (age_years // 5) * 5
+    if age_band:
+        reasons.append(f"Archived at least {age_band} years ago")
+    if len(comparison_path) > 30:
+        reasons.append("Longer paths receive a small ranking penalty")
+
+    return reasons or ["No strong path-shape or age signal"]
+
+
 def _score_path(path: str, first_seen_year: int, current_year: int) -> int:
-    segments = [s for s in path.split("/") if s]
+    comparison_path = _path_for_matching(path)
+    segments = [s for s in comparison_path.split("/") if s]
     score = 0
     if any(seg in _HIGH_VALUE_SEGMENTS for seg in segments):
         score += 5
@@ -177,8 +208,8 @@ def _score_path(path: str, first_seen_year: int, current_year: int) -> int:
         score += 2
     age_years = max(0, current_year - first_seen_year)
     score += min(3, age_years // 5)
-    if len(path) > 30:
-        score -= (len(path) - 30) // 10
+    if len(comparison_path) > 30:
+        score -= (len(comparison_path) - 30) // 10
     return score
 
 
@@ -333,11 +364,12 @@ async def build_timeline_response(
             if path is None:
                 continue
             html_paths_seen += 1
-            if path == "/":
+            comparison_path = _path_for_matching(path)
+            if comparison_path == "/":
                 continue
-            if any(path.startswith(p) for p in _SKIP_PREFIXES):
+            if any(comparison_path.startswith(p) for p in _SKIP_PREFIXES):
                 continue
-            last_seg = path.rsplit("/", 1)[-1]
+            last_seg = comparison_path.rsplit("/", 1)[-1]
             if "." in last_seg:
                 ext = last_seg.rsplit(".", 1)[-1]
                 if ext in _SKIP_EXTENSIONS:
@@ -356,14 +388,19 @@ async def build_timeline_response(
         scored.sort(key=lambda item: (-item[0], item[2], item[1]))
         top_40 = scored[:40]
 
+        # The UI initially presents eight paths. Check a small buffer above that
+        # rather than blocking the timeline response on thirty separate pages.
+        live_check_limit = 12
         live_sem = asyncio.Semaphore(6)
 
         async def _guarded_check(url: str) -> ForgottenPageCurrent:
             async with live_sem:
                 return await liveness_fn(url, host)
 
-        top_30_tasks = [_guarded_check(f"https://{host}{item[1]}") for item in top_40[:30]]
-        live_results = await asyncio.gather(*top_30_tasks)
+        live_check_tasks = [
+            _guarded_check(f"https://{host}{item[1]}") for item in top_40[:live_check_limit]
+        ]
+        live_results = await asyncio.gather(*live_check_tasks)
 
         forgotten_pages: list[ForgottenPage] = []
         for idx, (sc, path, ts, raw_orig) in enumerate(top_40):
@@ -379,6 +416,7 @@ async def build_timeline_response(
                     archive_url=f"https://web.archive.org/web/{ts}/{raw_orig}",
                     replay_url=f"https://web.archive.org/web/{ts}if_/{raw_orig}",
                     score=sc,
+                    score_reasons=_path_score_reasons(path, fy, current_year),
                     current=current_state,
                 )
             )

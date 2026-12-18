@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, Check, Download, Link2, Share2, X } from "lucide-react";
 import { useScan } from "@/hooks/useScan";
 import { useCompareStore } from "@/store/compareStore";
 import { computeYearRange, countAtYear } from "@/lib/year";
@@ -27,6 +26,7 @@ import { TimePreview } from "@/components/explorer/TimePreview";
 import { RaceBars } from "./RaceBars";
 import { HeadToHead } from "./HeadToHead";
 import { CompareShareCard } from "@/components/share/CompareShareCard";
+import { useModalA11y } from "@/hooks/useModalA11y";
 
 const LazyRaceChart = dynamic(
   () => import("./RaceChart").then((m) => m.RaceChart),
@@ -53,6 +53,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
   const domainA = initialA ?? "";
   const domainB = initialB ?? "";
   const bothPresent = Boolean(domainA && domainB);
+  const sameDomain = bothPresent && domainA.trim().toLowerCase() === domainB.trim().toLowerCase();
 
   const scanA = useScan(domainA);
   const scanB = useScan(domainB);
@@ -75,6 +76,9 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
   const [busyShare, setBusyShare] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
+  const shareDialogRef = useRef<HTMLDivElement>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  useModalA11y(shareOpen, () => setShareOpen(false), shareDialogRef);
 
   const rangeA = computeYearRange(scanA.certs.data, scanA.timeline.data);
   const rangeB = computeYearRange(scanB.certs.data, scanB.timeline.data);
@@ -145,21 +149,24 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
   async function handleDownloadComparePng() {
     if (!exportRef.current) return;
     setBusyShare(true);
+    setShareError(null);
     try {
       const dataUrl = await renderNodeToPngDataUrl(exportRef.current);
       triggerPngDownload(dataUrl, `ghosttrail-compare-${domainA}-vs-${domainB}-${currentYear}.png`);
+    } catch {
+      setShareError("The comparison PNG could not be generated. Try again or copy the link.");
     } finally {
       setBusyShare(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
-      <header className="border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+    <div className="gt2-tool-shell min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+      <header className="gt2-tool-header border-b border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="font-mono text-sm font-semibold tracking-[0.16em] text-[var(--text)] hover:text-[var(--signal)] transition-colors shrink-0"
+            className="gt2-wordmark font-mono text-sm font-semibold tracking-[0.08em] text-[var(--text)] hover:text-[var(--signal)] transition-colors shrink-0"
           >
             GHOSTTRAIL
           </Link>
@@ -192,8 +199,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               disabled={!domainA && !domainB}
               aria-label="Swap domains A and B"
             >
-              <ArrowLeftRight className="h-4 w-4 text-[var(--signal)]" aria-hidden="true" />
-              <span>Swap</span>
+              <span>Swap domains</span>
             </Button>
 
             <Button
@@ -201,17 +207,16 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               size="sm"
               className="min-h-11 lg:min-h-9"
               onClick={() => setShareOpen(true)}
-              disabled={!bothPresent}
+              disabled={!bothPresent || sameDomain}
               aria-label="Share comparison"
             >
-              <Share2 className="h-4 w-4 text-[var(--relic)]" aria-hidden="true" />
               <span>Share</span>
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
+      <main className="gt2-tool-main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-7 sm:px-6">
         {!bothPresent ? (
           <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-8 text-center space-y-3">
             <h1 className="text-xl font-semibold">Rival Compare</h1>
@@ -227,6 +232,15 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               </Link>
             </div>
           </div>
+        ) : sameDomain ? (
+          <section className="border-t border-[var(--border)] py-8">
+            <p className="text-xs uppercase tracking-[0.12em] text-[var(--relic)]">Compare domains</p>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[var(--text)]">Choose two different domains.</h1>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-dim)]">
+              Both fields currently point to <span className="font-mono text-[var(--text)]">{domainA}</span>.
+              Change either domain to compare two separate public footprints.
+            </p>
+          </section>
         ) : (
           <>
             <RaceBars
@@ -420,7 +434,9 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
           role="dialog"
           aria-modal="true"
           aria-label="Share compare card"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          ref={shareDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 outline-none"
         >
           <div className="w-full max-w-3xl rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
@@ -429,9 +445,9 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
                 type="button"
                 onClick={() => setShareOpen(false)}
                 aria-label="Close share dialog"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
+                className="inline-flex min-h-9 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-xs text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                Close
               </button>
             </div>
 
@@ -451,21 +467,29 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
               </div>
             </div>
 
+            {shareError && (
+              <p role="alert" className="border-l-2 border-[var(--danger)] pl-3 text-sm text-[var(--text-dim)]">
+                {shareError}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" onClick={handleDownloadComparePng} disabled={busyShare}>
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>{busyShare ? "Rendering…" : "Download PNG"}</span>
+                {busyShare ? "Rendering…" : "Download PNG"}
               </Button>
               <Button
                 variant="secondary"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(canonicalUrl);
-                  setCopiedLink(true);
-                  setTimeout(() => setCopiedLink(false), 1800);
+                  try {
+                    await navigator.clipboard.writeText(canonicalUrl);
+                    setCopiedLink(true);
+                    setShareError(null);
+                    setTimeout(() => setCopiedLink(false), 1800);
+                  } catch {
+                    setShareError("Clipboard access is unavailable. Copy the page URL from your browser.");
+                  }
                 }}
               >
-                {copiedLink ? <Check className="h-4 w-4 text-[var(--signal)]" /> : <Link2 className="h-4 w-4" />}
-                <span>{copiedLink ? "Link copied" : "Copy link"}</span>
+                {copiedLink ? "Link copied" : "Copy link"}
               </Button>
               <a
                 href={buildXIntentUrl(shareText, canonicalUrl)}

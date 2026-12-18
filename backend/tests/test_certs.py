@@ -8,7 +8,7 @@ import respx
 from app.cache import cache_store
 from app.domain import normalize_domain
 from app.errors import ApiError
-from app.services.certs import build_certs_response
+from app.services.certs import _aggregate_records, build_certs_response
 from app.services.summary import build_summary_response
 from app.sources.crtsh import RawCertRecord, stream_crtsh_records
 
@@ -53,6 +53,7 @@ async def test_crtsh_streaming_and_certs_pipeline():
     assert by_id["swiggy.com"].bucket == "root"
     assert by_id["swiggy.com"].cert_count == 1  # precert/final deduped by serial abc1001
     assert by_id["swiggy.com"].first_seen == "2016-05-10"
+    assert by_id["swiggy.com"].evidence_origin == "direct"
     assert by_id["www.swiggy.com"].bucket == "customer"
     assert by_id["api.eu.swiggy.com"].parent == "eu.swiggy.com"
     assert by_id["eu.swiggy.com"].has_wildcard_cert is True
@@ -68,6 +69,32 @@ async def test_crtsh_streaming_and_certs_pipeline():
     summary = await build_summary_response(info)
     assert summary.first_cert_year == 2016
     assert summary.subdomains_now == resp.summary.total_subdomains
+
+
+def test_certificate_deduplication_remains_exact_after_50_unique_keys():
+    unique_records = [
+        RawCertRecord(
+            cert_id=i,
+            dedup_key=f"serial-{i}",
+            issuer_display="Let's Encrypt",
+            names=["api.example.com"],
+            not_before="2020-01-01",
+            not_after="2021-01-01",
+        )
+        for i in range(60)
+    ]
+
+    # Repeated records after the former 50-key retention limit must not be
+    # counted again, and must not inflate the issuer distribution.
+    records = [*unique_records, *unique_records[50:], unique_records[0], unique_records[49]]
+
+    aggs, total_certs_seen = _aggregate_records("example.com", records)
+    api = aggs["api.example.com"]
+
+    assert total_certs_seen == 72
+    assert api.cert_count == 60
+    assert sum(api.issuers.values()) == 60
+    assert api.issuers["Let's Encrypt"] == 60
 
 
 @pytest.mark.asyncio
@@ -148,3 +175,37 @@ async def test_crtsh_byte_cap_truncation():
         records, truncated = await stream_crtsh_records("big.com", max_rows=10)
     assert truncated is True
     assert len(records) == 10
+
+@pytest.mark.asyncio
+async def test_synthetic_root_dates_are_marked_as_descendant_inferred():
+    cache_store.clear_memory()
+    records = [
+        RawCertRecord(
+            cert_id=101,
+            dedup_key="api-only-cert",
+            issuer_display="Let's Encrypt",
+            names=["api.example.com"],
+            not_before="2021-02-03",
+            not_after="2022-02-03",
+        )
+    ]
+
+    async def fake_fetcher(_host: str):
+        return records, False, "crtsh"
+
+    async def fake_dns(_root: str, fqdns: list[str]):
+        return False, {fqdn: True for fqdn in fqdns}
+
+    response, _ = await build_certs_response(
+        normalize_domain("example.com"),
+        dns_liveness_fn=fake_dns,
+        records_fetcher=fake_fetcher,
+    )
+    nodes = {node.fqdn: node for node in response.nodes}
+
+    root = nodes["example.com"]
+    assert root.evidence_origin == "descendant_inferred"
+    assert root.first_seen == "2021-02-03"
+    assert root.last_not_after == "2022-02-03"
+    assert root.first_cert_id is None
+    assert nodes["api.example.com"].evidence_origin == "direct"

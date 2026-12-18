@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
 import { usePlayback } from "@/hooks/usePlayback";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { formatNumber } from "@/lib/format";
@@ -103,13 +102,9 @@ export function TimelineBar({
             onClick={onTogglePlaying}
             disabled={reducedMotion}
             aria-label={playing ? "Pause timeline" : "Play timeline"}
-            className="inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center rounded-full bg-[var(--signal)] text-[var(--bg)] transition-transform hover:brightness-110 disabled:opacity-40 cursor-pointer"
+            className="inline-flex min-h-11 lg:min-h-9 items-center justify-center rounded-md border border-[var(--signal)] bg-[var(--signal)] px-3 text-xs font-medium text-[var(--bg)] transition-colors hover:brightness-110 disabled:opacity-40 cursor-pointer"
           >
-            {playing ? (
-              <Pause className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Play className="h-4 w-4 translate-x-0.5" aria-hidden="true" />
-            )}
+            {playing ? "Pause" : "Play"}
           </button>
 
           <button

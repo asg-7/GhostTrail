@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftRight, Share2 } from "lucide-react";
 import { useScan } from "@/hooks/useScan";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useExplorerStore } from "@/store/explorerStore";
@@ -19,7 +18,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StackPills } from "./StackPills";
 import { TimePreview } from "./TimePreview";
-import { FootprintGraph, type FrozenPositionMap } from "./FootprintGraph";
+import { FootprintGraph } from "./FootprintGraph";
 import { TimelineBar } from "./TimelineBar";
 import { NodeDrawer } from "./NodeDrawer";
 import { Graveyard } from "./Graveyard";
@@ -63,7 +62,6 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
   const yearRange = computeYearRange(certs.data, timeline.data);
   const initializedRef = useRef<string>("");
   const previewSectionRef = useRef<HTMLElement>(null);
-  const frozenPositionsRef = useRef<FrozenPositionMap>({});
 
   useEffect(() => {
     if (initializedRef.current === domain) return;
@@ -144,13 +142,13 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+    <div className="gt2-tool-shell min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
       {/* Compact Header */}
-      <header className="border-b border-[var(--border)] bg-[var(--surface)]">
+      <header className="gt2-tool-header border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6">
           <Link
             href="/"
-            className="font-mono text-sm font-semibold tracking-[0.16em] text-[var(--text)] hover:text-[var(--signal)] transition-colors shrink-0"
+            className="gt2-wordmark shrink-0"
           >
             GHOSTTRAIL
           </Link>
@@ -174,12 +172,10 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
               onClick={() => setShareOpen(true)}
               aria-label="Share card"
             >
-              <Share2 className="h-4 w-4 text-[var(--signal)]" aria-hidden="true" />
               <span>Share card</span>
             </Button>
             <Link href={`/compare?a=${encodeURIComponent(domain)}`}>
               <Button variant="secondary" size="sm" className="min-h-11 lg:min-h-9">
-                <ArrowLeftRight className="h-4 w-4 text-[var(--relic)]" aria-hidden="true" />
                 <span>Compare rival</span>
               </Button>
             </Link>
@@ -187,17 +183,13 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6">
+      <main className="gt2-tool-main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
         {/* Global Notices */}
         {coldStart && (
-          <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 space-y-2">
-            <p className="text-sm text-[var(--text-dim)]">
-              Waking up the server (free hosting sleeps when idle)… this can take up to a minute.
-            </p>
-            <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
-              <div className="h-full w-2/5 rounded-full bg-[var(--signal)]/70" />
-            </div>
-          </div>
+          <p role="status" className="text-sm text-[var(--text-dim)]">
+            Some public sources are taking longer than usual. Results will appear as each source
+            responds; you can continue using the data already available.
+          </p>
         )}
 
         {(isStale ||
@@ -233,8 +225,11 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
           onRetry={() => headers.refetch()}
         />
 
-        {/* Mobile Sticky Timeline Bar */}
-        <div className="lg:hidden sticky top-0 z-30 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+        {/* One responsive timeline controller; avoid duplicate playback and announcements. */}
+        <section
+          aria-label="Timeline"
+          className="sticky top-2 z-30 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 shadow-sm sm:px-4"
+        >
           {certs.isPending && timeline.isPending ? (
             <Skeleton className="h-10 w-full" />
           ) : yearRange ? (
@@ -257,9 +252,11 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
               onCycleSpeed={cycleSpeed}
             />
           ) : (
-            <p className="text-xs text-[var(--text-dim)]">No timeline data available.</p>
+            <p className="text-xs text-[var(--text-dim)]">
+              Timeline unavailable until certificate or archive data arrives.
+            </p>
           )}
-        </div>
+        </section>
 
         {/* Desktop Split: TimePreview 42% / FootprintGraph 58% */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch lg:h-[min(70vh,640px)]">
@@ -297,12 +294,11 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
           </section>
 
           <section
-            aria-label="Subdomain footprint graph"
-            className="w-full lg:w-[58%] h-[60vh] lg:h-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--bg)] graph-vignette flex flex-col overflow-hidden relative"
+            aria-label="Domain footprint groups"
+            className="w-full lg:w-[58%] h-[60vh] lg:h-auto border border-[var(--border)] bg-[var(--surface)] flex flex-col overflow-hidden relative"
           >
             {certs.isPending ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-                <span className="h-4 w-4 rounded-full bg-[var(--bucket-root)] shadow-[0_0_16px_var(--signal)]" />
                 <p className="text-sm text-[var(--text-dim)]">
                   Reading certificate transparency logs…
                 </p>
@@ -318,7 +314,6 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
               </div>
             ) : !certs.data || certs.data.years.first === null ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-                <span className="h-5 w-5 rounded-full bg-[var(--bucket-root)] shadow-[0_0_16px_var(--signal)]" />
                 <p className="text-sm text-[var(--text-dim)]">
                   No public certificate records found for{" "}
                   <span className="font-mono text-[var(--text)]">{domain}</span>.
@@ -340,56 +335,19 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
                 onSetShowIssuers={setShowIssuers}
                 onSetShowLabels={setShowLabels}
                 onSetView={setView}
-                onPositionsFrozen={(pos) => {
-                  frozenPositionsRef.current = pos;
-                }}
               />
             )}
           </section>
         </div>
 
-        {/* Desktop Timeline Bar */}
-        <section
-          aria-label="Timeline"
-          className="hidden lg:block rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
-        >
-          {certs.isPending && timeline.isPending ? (
-            <Skeleton className="h-12 w-full" />
-          ) : yearRange ? (
-            <TimelineBar
-              minYear={yearRange.minYear}
-              maxYear={yearRange.maxYear}
-              year={currentYear}
-              playing={playing}
-              speed={speed}
-              subdomainCount={currentSubdomainCount}
-              snapshotYears={snapshotYears}
-              cumulativeByYear={certs.data?.summary.cumulative_by_year}
-              firstCertYear={certs.data?.years.first ?? null}
-              onChangeYear={(y) => {
-                setPreviewOverride(null);
-                setYear(y);
-              }}
-              onTogglePlaying={togglePlaying}
-              onPausePlaying={() => setPlaying(false)}
-              onCycleSpeed={cycleSpeed}
-            />
-          ) : (
-            <p className="text-xs text-[var(--text-dim)]">
-              Subdomain dates are the first public certificate we saw — not necessarily when the
-              subdomain was created. Certificate Transparency logs only became common after ~2013.
-            </p>
-          )}
-        </section>
-
-        {/* Graveyard Section */}
-        <section aria-label="The Graveyard" className="space-y-3 pt-2">
+        {/* Historical paths */}
+        <section aria-label="Historical paths" className="space-y-3 pt-2">
           <div className="space-y-1">
             <h2 className="text-lg font-medium text-[var(--text)]">
-              The Graveyard — pages that used to exist
+              Historical paths
             </h2>
             <p className="text-sm text-[var(--text-dim)]">
-              Historical HTML paths from Wayback Machine captures checked passively for current status.
+              Pages preserved in public Wayback captures, with a lightweight check of whether each path responds today.
             </p>
           </div>
           {timeline.isPending ? (
@@ -422,11 +380,10 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
         certs={certs.data}
         timeline={timeline.data}
         headers={headers.data}
-        frozenPositions={frozenPositionsRef.current}
         onClose={() => setShareOpen(false)}
       />
 
-      <footer className="mt-8 border-t border-[var(--border)] py-5 text-center text-xs text-[var(--text-dim)] px-4">
+      <footer className="gt2-tool-footer mt-8 border-t border-[var(--border)] py-5 text-center text-xs text-[var(--text-dim)] px-4">
         <div className="mx-auto max-w-5xl space-y-1">
           <p>
             Passive, public data only: Certificate Transparency logs, the Wayback Machine, and one

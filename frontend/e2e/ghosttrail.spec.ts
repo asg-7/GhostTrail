@@ -222,8 +222,8 @@ test.describe("GhostTrail E2E", () => {
   test("1-3. Landing -> Explorer pills, slider URL sync, Table -> NodeDrawer", async ({ page }) => {
     await mockApi(page);
     await page.goto("/");
-    await page.getByLabel("Public domain").fill("swiggy.com");
-    await page.getByRole("button", { name: "Trace it" }).click();
+    await page.getByLabel("Enter a public domain to trace").fill("swiggy.com");
+    await page.getByRole("button", { name: "Trace domain" }).click();
 
     await expect(page).toHaveURL(/\/d\/swiggy\.com/);
     await expect(page.getByText("Cloudflare")).toBeVisible();
@@ -279,7 +279,7 @@ test.describe("GhostTrail E2E", () => {
     await expect(page.getByText("Cloudflare")).toBeVisible();
     await page.getByRole("tab", { name: "Table" }).click();
     await page.getByText("www.swiggy.com").click();
-    await expect(page.getByRole("complementary", { name: /Details for www\.swiggy\.com/i })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /Details for www\.swiggy\.com/i })).toBeVisible();
   });
 
   test("8. Invalid IP 192.168.1.1 rejected cleanly with zero /api calls", async ({ page }) => {
@@ -289,8 +289,8 @@ test.describe("GhostTrail E2E", () => {
       await route.abort();
     });
     await page.goto("/");
-    await page.getByLabel("Public domain").fill("192.168.1.1");
-    await page.getByRole("button", { name: "Trace it" }).click();
+    await page.getByLabel("Enter a public domain to trace").fill("192.168.1.1");
+    await page.getByRole("button", { name: "Trace domain" }).click();
     await expect(
       page.locator('p[role="alert"]'),
     ).toHaveText(

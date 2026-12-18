@@ -246,10 +246,10 @@ class CacheStore:
         finally:
             self._inflight.pop(key, None)
 
-    async def deep_health_check(self) -> Literal["ok", "degraded"]:
+    async def deep_health_check(self) -> Literal["ok", "degraded", "not_configured"]:
         settings = get_settings()
         if not settings.supabase_configured:
-            return "ok"
+            return "not_configured"
         url = f"{settings.supabase_url.rstrip('/')}/rest/v1/scan_cache"
         headers = {
             "apikey": settings.supabase_service_role_key,

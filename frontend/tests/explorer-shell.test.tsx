@@ -10,18 +10,18 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("LandingPage & StackPills", () => {
-  it("renders exact Sprint A landing copy", () => {
+  it("renders the editorial GhostTrail landing page", () => {
     const qc = new QueryClient();
     render(
       <QueryClientProvider client={qc}>
         <LandingPage />
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("heading", { name: "See the ghost of any website." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Websites change\.\s*The record remains\./ })).toBeInTheDocument();
     expect(
-      screen.getByText("Drop in a domain. Watch its public footprint and its homepage grow up — together."),
+      screen.getByText("Follow the public evidence behind a domain: the hostnames its certificates revealed, the pages the Internet Archive preserved, and what still responds today."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Trace it" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trace domain" })).toBeInTheDocument();
   });
 
   it("renders StackPills error and unreachable states independently", () => {
@@ -64,6 +64,6 @@ describe("LandingPage & StackPills", () => {
         onRetry={vi.fn()}
       />,
     );
-    expect(screen.getByText(/didn't respond to a plain request/i)).toBeInTheDocument();
+    expect(screen.getByText(/did not respond to a plain public HTTP request/i)).toBeInTheDocument();
   });
 });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpDown, Search } from "lucide-react";
 import { NON_ROOT_BUCKETS } from "@/lib/colors";
 import type { CertNode } from "@/lib/types";
 
@@ -55,7 +54,6 @@ export function NodeTable({ nodes, selectedNodeId, onSelectNode }: NodeTableProp
   return (
     <div className="flex h-full flex-col bg-[var(--surface)]">
       <div className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-2 focus-within:ring-1 focus-within:ring-[var(--signal)]">
-        <Search className="h-4 w-4 text-[var(--text-dim)]" aria-hidden="true" />
         <input
           type="search"
           value={query}
@@ -90,7 +88,6 @@ export function NodeTable({ nodes, selectedNodeId, onSelectNode }: NodeTableProp
                     className="inline-flex items-center gap-1 hover:text-[var(--text)] cursor-pointer"
                   >
                     <span>{label}</span>
-                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
                   </button>
                 </th>
               ))}
@@ -119,20 +116,9 @@ export function NodeTable({ nodes, selectedNodeId, onSelectNode }: NodeTableProp
                   </td>
                   <td className="px-3 py-2">
                     {node.bucket === "root" ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[var(--bucket-root)]">
-                        [R] Root
-                      </span>
+                      <span className="font-mono text-[var(--text-dim)]">Root domain</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className="inline-flex h-4 w-4 items-center justify-center rounded text-[10px] font-mono text-[var(--bg)]"
-                          style={{ backgroundColor: meta?.cssVar }}
-                          aria-hidden="true"
-                        >
-                          {meta?.shortBadge}
-                        </span>
-                        <span className="text-[var(--text-dim)]">{meta?.label}</span>
-                      </span>
+                      <span className="text-[var(--text-dim)]">{meta?.label}</span>
                     )}
                   </td>
                   <td className="px-3 py-2 font-mono text-[var(--relic)]">{node.first_seen}</td>

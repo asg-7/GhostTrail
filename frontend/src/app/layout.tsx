@@ -19,13 +19,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "GhostTrail — See the ghost of any website",
+  title: "GhostTrail — Websites change. The record remains.",
   description:
-    "Drop in a domain. Watch its public footprint and its homepage grow up — together.",
+    "Explore the public evidence behind a domain: certificate records, archived pages and current DNS and HTTP responses.",
   openGraph: {
     title: "GhostTrail",
     description:
-      "Interactive passive OSINT digital archaeology explorer for public certificates and archived homepages.",
+      "A public-record digital archaeology tool for exploring domain infrastructure, archived web pages and present-day responses without active scanning.",
     type: "website",
   },
   twitter: {

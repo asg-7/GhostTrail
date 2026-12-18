@@ -31,22 +31,52 @@ limiter = Limiter(key_func=get_client_ip)
 class SlidingWindowLimiter:
     """In-memory sliding-window rate limiter (e.g. 12/min cache-miss limiter)."""
 
-    def __init__(self, max_requests: int, window_seconds: int = 60) -> None:
+    def __init__(
+        self,
+        max_requests: int,
+        window_seconds: int = 60,
+        max_keys: int = 10_000,
+    ) -> None:
+        if max_requests < 1 or window_seconds < 1 or max_keys < 1:
+            raise ValueError("Rate-limit settings must be positive.")
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self.max_keys = max_keys
         self._hits: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
+
+    def _prune_expired(self, cutoff: float) -> None:
+        expired = []
+        for stored_key, timestamps in self._hits.items():
+            while timestamps and timestamps[0] <= cutoff:
+                timestamps.popleft()
+            if not timestamps:
+                expired.append(stored_key)
+        for stored_key in expired:
+            self._hits.pop(stored_key, None)
 
     def check(self, key: str) -> None:
         now = time.monotonic()
         cutoff = now - self.window_seconds
         with self._lock:
             dq = self._hits.get(key)
+            if dq is not None:
+                while dq and dq[0] <= cutoff:
+                    dq.popleft()
+                if not dq:
+                    self._hits.pop(key, None)
+                    dq = None
+
             if dq is None:
+                if len(self._hits) >= self.max_keys:
+                    self._prune_expired(cutoff)
+                if len(self._hits) >= self.max_keys:
+                    # Evict the least recently used key to keep memory bounded.
+                    oldest_key = min(self._hits, key=lambda stored: self._hits[stored][-1])
+                    self._hits.pop(oldest_key, None)
                 dq = deque()
                 self._hits[key] = dq
-            while dq and dq[0] <= cutoff:
-                dq.popleft()
+
             if len(dq) >= self.max_requests:
                 retry_after = max(1, int(self.window_seconds - (now - dq[0])) + 1)
                 raise ApiError(

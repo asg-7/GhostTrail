@@ -100,3 +100,15 @@ async def test_cache_supabase_down_falls_back_gracefully(monkeypatch):
 
     await store.close()
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_cache_health_reports_memory_only_when_supabase_is_not_configured(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    get_settings.cache_clear()
+    store = CacheStore()
+
+    assert await store.deep_health_check() == "not_configured"
+
+    get_settings.cache_clear()

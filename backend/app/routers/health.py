@@ -19,5 +19,7 @@ async def health(deep: int = Query(default=0)) -> HealthResponse:
         status="ok",
         time=datetime.now(UTC).isoformat(),
         version=settings.app_version,
-        cache=cache_status,
+        cache_configuration="supabase" if settings.supabase_configured else "memory",
+        cache_persistence="persistent" if settings.supabase_configured else "process-local",
+        cache_health=cache_status,
     )
