@@ -8,6 +8,7 @@ export default function LandingPage() {
   return (
     <div className="gt2-home relative">
       <ScrollFieldCanvas />
+      <div className="gt2-stage-scrim" aria-hidden="true" />
 
       <div className="relative z-10">
         <header className="gt2-header">
@@ -122,7 +123,7 @@ export default function LandingPage() {
             </div>
           </section>
 
-          <section className="gt2-detail-section gt2-footprint-section">
+          <section className="gt2-detail-section gt2-footprint-section" id="obsidian-brain">
             <div className="gt2-detail-copy">
               <h2>The Obsidian Brain.<br /><em>Structure without chaos.</em></h2>
               <p>
@@ -162,7 +163,7 @@ export default function LandingPage() {
             </div>
           </section>
 
-          <section className="gt2-boundary-section">
+          <section className="gt2-boundary-section" id="limits">
             <div>
               <h2>Useful signals.<br />Honest limits.</h2>
             </div>
@@ -184,7 +185,7 @@ export default function LandingPage() {
             </div>
           </section>
 
-          <section className="gt2-closing">
+          <section className="gt2-closing" id="closing">
             <div>
               <h2>Read the trail.<br /><em>Respect the boundary.</em></h2>
               <p>

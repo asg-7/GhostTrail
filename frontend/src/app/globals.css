@@ -722,6 +722,40 @@ button, input { font: inherit; }
   .gt2-explanation,.gt2-footprint-section,.gt2-timeline-section,.gt2-archive-section,.gt2-boundary-section { grid-template-columns:1fr; gap:35px; }
   .gt2-evidence-list,.gt2-archive-index,.gt2-timeline-rail { max-width:760px; }
 }
+.gt2-stage-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 60% at 24% 48%, rgba(3, 3, 5, 0.62), transparent 74%),
+    radial-gradient(ellipse 46% 42% at 80% 56%, rgba(3, 3, 5, 0.44), transparent 72%);
+}
+
+@supports (animation-timeline: view()) {
+  @keyframes gt2MaskWipe {
+    0% {
+      opacity: 0.35;
+      filter: blur(4px);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0px);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .gt2-reading-heading h2,
+    .gt2-detail-copy h2,
+    .gt2-boundary-section h2,
+    .gt2-closing h2 {
+      animation: gt2MaskWipe linear both;
+      animation-timeline: view();
+      animation-range: entry 8% cover 36%;
+    }
+  }
+}
+
 @media (max-width:640px) {
   .gt2-explanation,.gt2-detail-section,.gt2-compare-section,.gt2-boundary-section { width:calc(100% - 36px); padding-block:57px; }
   .gt2-explanation h2,.gt2-detail-copy h2,.gt2-timeline-heading h2,.gt2-archive-heading h2,.gt2-compare-section h2,.gt2-boundary-section h2 { font-size:clamp(34px,9vw,43px); }
