@@ -136,39 +136,49 @@ async def _resolve_single(
     async with dns_semaphore:
         if time.monotonic() >= deadline:
             return None
-        saw_negative = False
-        for rtype in ("A", "AAAA", "CNAME"):
-            if time.monotonic() >= deadline:
-                return None
+
+        async def _query_rtype(rtype: str) -> str:
             try:
                 ans = await resolver.resolve(fqdn, rtype)
-                if len(ans) > 0:
-                    return True
+                return "ok" if len(ans) > 0 else "neg"
             except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
-                saw_negative = True
+                return "neg"
             except (dns.exception.Timeout, dns.resolver.NoNameservers, dns.exception.DNSException):
-                return None
-        return False if saw_negative else None
+                return "err"
+
+        outcomes = await asyncio.gather(*(_query_rtype(rt) for rt in ("A", "AAAA", "CNAME")))
+        if "ok" in outcomes:
+            return True
+        if "neg" in outcomes and "err" not in outcomes:
+            return False
+        if "neg" in outcomes and outcomes.count("neg") >= 2:
+            return False
+        return None
 
 
 async def check_dns_liveness(
-    root_host: str, fqdns: list[str]
+    root_host: str, fqdns: list[str], *, budget_s: float = 4.5
 ) -> tuple[bool, dict[str, bool | None]]:
-    """Check wildcard DNS and per-subdomain A/AAAA/CNAME resolution within 12s budget."""
+    """Check wildcard DNS and per-subdomain resolution concurrently within a tight budget."""
     settings = get_settings()
     if not settings.dns_check_enabled or not fqdns:
         return False, {f: None for f in fqdns}
 
     resolver = _make_dns_resolver()
-    deadline = time.monotonic() + 12.0
+    deadline = time.monotonic() + budget_s
 
     probe_host = f"gt-probe-{secrets.token_hex(4)}.{root_host}"
-    wildcard_hit = await _resolve_single(resolver, probe_host, deadline)
+    wildcard_task = asyncio.create_task(_resolve_single(resolver, probe_host, deadline))
+    sub_tasks = [asyncio.create_task(_resolve_single(resolver, fqdn, deadline)) for fqdn in fqdns]
+
+    wildcard_hit = await wildcard_task
     if wildcard_hit is True:
+        for t in sub_tasks:
+            t.cancel()
+        await asyncio.gather(*sub_tasks, return_exceptions=True)
         return True, {f: None for f in fqdns}
 
-    tasks = [_resolve_single(resolver, fqdn, deadline) for fqdn in fqdns]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
+    results = await asyncio.gather(*sub_tasks, return_exceptions=True)
     resolved_map: dict[str, bool | None] = {}
     for fqdn, res in zip(fqdns, results, strict=True):
         resolved_map[fqdn] = None if isinstance(res, BaseException) else res
@@ -231,32 +241,65 @@ def _aggregate_records(
 
 async def _fetch_records_with_fallback(
     host: str,
+    *,
+    hedge_delay_s: float = 2.5,
+    crtsh_fn=stream_crtsh_records,
+    certspotter_fn=fetch_certspotter_records,
+    crtsh_pg_fn=fetch_crtsh_pg_records,
 ) -> tuple[list[RawCertRecord], bool, Literal["crtsh", "certspotter", "crtsh_pg"]]:
     settings = get_settings()
     last_error: ApiError | None = None
 
-    try:
+    async def _run_crtsh() -> tuple[list[RawCertRecord], bool, Literal["crtsh", "certspotter", "crtsh_pg"]]:
         async with crtsh_semaphore:
-            records, truncated = await stream_crtsh_records(host)
+            records, truncated = await crtsh_fn(host)
         return records, truncated, "crtsh"
-    except ApiError as exc:
-        last_error = exc
-        logger.warning("crt.sh failed for %s (%s); trying Certspotter", host, exc.code)
+
+    async def _run_certspotter() -> tuple[list[RawCertRecord], bool, Literal["crtsh", "certspotter", "crtsh_pg"]]:
+        records, truncated = await certspotter_fn(host)
+        return records, truncated, "certspotter"
+
+    async def _run_pg() -> tuple[list[RawCertRecord], bool, Literal["crtsh", "certspotter", "crtsh_pg"]]:
+        records, truncated = await crtsh_pg_fn(host)
+        return records, truncated, "crtsh_pg"
+
+    crtsh_task = asyncio.create_task(_run_crtsh())
+    active_tasks: set[asyncio.Task[tuple[list[RawCertRecord], bool, Literal["crtsh", "certspotter", "crtsh_pg"]]]] = {
+        crtsh_task
+    }
 
     try:
-        records, truncated = await fetch_certspotter_records(host)
-        return records, truncated, "certspotter"
-    except ApiError as exc:
-        last_error = exc
-        logger.warning("Certspotter failed for %s (%s)", host, exc.code)
-
-    if settings.crtsh_pg_enabled:
         try:
-            records, truncated = await fetch_crtsh_pg_records(host)
-            return records, truncated, "crtsh_pg"
+            records, truncated, source = await asyncio.wait_for(
+                asyncio.shield(crtsh_task), timeout=hedge_delay_s
+            )
+            return records, truncated, source
+        except TimeoutError:
+            logger.info("crt.sh hedged after %.1fs for %s; launching fallback sources", hedge_delay_s, host)
         except ApiError as exc:
             last_error = exc
-            logger.warning("crt.sh pg fallback failed for %s (%s)", host, exc.code)
+            active_tasks.discard(crtsh_task)
+            logger.warning("crt.sh failed for %s (%s); trying fallback sources", host, exc.code)
+
+        active_tasks.add(asyncio.create_task(_run_certspotter()))
+        if settings.crtsh_pg_enabled:
+            active_tasks.add(asyncio.create_task(_run_pg()))
+
+        while active_tasks:
+            done, pending = await asyncio.wait(active_tasks, return_when=asyncio.FIRST_COMPLETED)
+            active_tasks = set(pending)
+            for finished in done:
+                try:
+                    return finished.result()
+                except ApiError as exc:
+                    last_error = exc
+                    logger.warning("CT source failed for %s (%s)", host, exc.code)
+    finally:
+        for leftover in active_tasks:
+            if not leftover.done():
+                leftover.cancel()
+        if active_tasks:
+            await asyncio.gather(*active_tasks, return_exceptions=True)
 
     assert last_error is not None
     raise last_error

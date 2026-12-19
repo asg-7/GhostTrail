@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeClientDomain } from "@/lib/domain";
 import { Button } from "@/components/ui/Button";
+import { useOptionalTraceTransition } from "@/components/transition/TraceTransitionProvider";
 
 interface SearchBarProps {
   initialValue?: string;
@@ -25,6 +26,7 @@ export function SearchBar({
   ariaLabel = "Public domain",
 }: SearchBarProps) {
   const router = useRouter();
+  const transition = useOptionalTraceTransition();
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +55,8 @@ export function SearchBar({
     setError(null);
     if (onSubmitDomain) {
       onSubmitDomain(result.host);
+    } else if (transition) {
+      transition.startTraceTransition(result.host);
     } else {
       router.push(`/d/${encodeURIComponent(result.host)}`);
     }

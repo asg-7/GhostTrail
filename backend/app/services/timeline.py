@@ -103,36 +103,38 @@ def _format_wayback_date(ts: str) -> str:
 def _build_snapshots(
     host: str, apex_rows: list[list[str]], www_rows: list[list[str]]
 ) -> list[Snapshot]:
-    by_year: dict[int, tuple[int, str, str]] = {}
+    by_year: dict[int, tuple[int, str, str, str | None]] = {}
 
     def _ingest(rows: list[list[str]], priority: int) -> None:
         for row in rows:
             if len(row) < 2:
                 continue
             ts, original = row[0].strip(), row[1].strip()
+            digest = row[4].strip() if len(row) >= 5 and row[4].strip() else None
             if len(ts) < 4 or not ts[:4].isdigit():
                 continue
             year = int(ts[:4])
             existing = by_year.get(year)
             if existing is None:
-                by_year[year] = (priority, ts, original)
+                by_year[year] = (priority, ts, original, digest)
             else:
-                ex_prio, ex_ts, _ = existing
+                ex_prio, ex_ts, _, _ = existing
                 if (priority < ex_prio) or (priority == ex_prio and ts < ex_ts):
-                    by_year[year] = (priority, ts, original)
+                    by_year[year] = (priority, ts, original, digest)
 
     _ingest(apex_rows, 0)
     _ingest(www_rows, 1)
 
     snapshots: list[Snapshot] = []
     for year in sorted(by_year):
-        _, ts, original = by_year[year]
+        _, ts, original, digest = by_year[year]
         snapshots.append(
             Snapshot(
                 year=year,
                 timestamp=ts,
                 original=original,
                 statuscode=200,
+                digest=digest,
                 replay_url=f"https://web.archive.org/web/{ts}if_/{original}",
                 archive_url=f"https://web.archive.org/web/{ts}/{original}",
             )
@@ -358,12 +360,13 @@ async def _check_page_liveness(
 async def build_timeline_response(
     domain_info: DomainInfo,
     *,
+    include_paths: bool = True,
     cdx_fn=query_cdx,
     liveness_fn=_check_page_liveness,
 ) -> tuple[TimelineResponse, bool]:
     """Compute or fetch cached TimelineResponse. Returns (response, was_cache_miss)."""
     host = domain_info.host
-    cache_key = f"timeline:{host}"
+    cache_key = f"timeline:full:{host}" if include_paths else f"timeline:v2:{host}"
     now = datetime.now(UTC)
 
     cached = await cache_store.get(cache_key)
@@ -393,7 +396,7 @@ async def build_timeline_response(
                 return [
                     ("url", target),
                     ("output", "json"),
-                    ("fl", "timestamp,original,statuscode,mimetype"),
+                    ("fl", "timestamp,original,statuscode,mimetype,digest"),
                     ("filter", "statuscode:200"),
                     ("filter", "mimetype:text/html"),
                     ("collapse", "timestamp:4"),
@@ -414,13 +417,16 @@ async def build_timeline_response(
             if not host.startswith("www."):
                 snap_tasks.append(cdx_fn(_snap_query(f"www.{host}")))
 
-            # Snapshot and historical-path CDX requests are independent.
-            # Start them together so a slow path query does not delay the timeline.
-            fp_task = cdx_fn(_fp_query(host))
-            fp_rows, snap_results = await asyncio.gather(
-                fp_task,
-                asyncio.gather(*snap_tasks),
-            )
+            if include_paths:
+                # Snapshot and historical-path CDX requests are independent.
+                fp_task = cdx_fn(_fp_query(host))
+                fp_rows, snap_results = await asyncio.gather(
+                    fp_task,
+                    asyncio.gather(*snap_tasks),
+                )
+            else:
+                fp_rows = []
+                snap_results = await asyncio.gather(*snap_tasks)
         except ApiError as exc:
             if cached is not None and cached.is_within_stale_window(datetime.now(UTC)):
                 return TimelineResponse.model_validate(
@@ -439,85 +445,88 @@ async def build_timeline_response(
         www_rows = snap_results[1] if len(snap_results) > 1 else []
         snapshots = _build_snapshots(host, apex_rows, www_rows)
 
-        # Optional www.* forgotten paths query if < 50 rows and apex
-        if len(fp_rows) < 50 and host == domain_info.registrable:
-            try:
-                www_fp = await cdx_fn(_fp_query(f"www.{host}"))
-                fp_rows = [*fp_rows, *www_fp]
-            except ApiError:
-                pass
+        forgotten_pages: list[ForgottenPage] = []
+        html_paths_seen = 0
+        paths_checked = 0
+
+        if include_paths:
+            # Optional www.* forgotten paths query if < 50 rows and apex
+            if len(fp_rows) < 50 and host == domain_info.registrable:
+                try:
+                    www_fp = await cdx_fn(_fp_query(f"www.{host}"))
+                    fp_rows = [*fp_rows, *www_fp]
+                except ApiError:
+                    pass
+
+            current_year = datetime.now(UTC).year
+            earliest_by_path: dict[str, tuple[str, str]] = {}
+
+            for row in fp_rows:
+                if len(row) < 2:
+                    continue
+                raw_orig, ts = row[0].strip(), row[1].strip()
+                if len(ts) < 4 or not ts[:4].isdigit():
+                    continue
+                path = _normalize_forgotten_path(raw_orig, host)
+                if path is None:
+                    continue
+                html_paths_seen += 1
+                comparison_path = _path_for_matching(path)
+                if comparison_path == "/":
+                    continue
+                if any(comparison_path.startswith(p) for p in _SKIP_PREFIXES):
+                    continue
+                last_seg = comparison_path.rsplit("/", 1)[-1]
+                if "." in last_seg:
+                    ext = last_seg.rsplit(".", 1)[-1]
+                    if ext in _SKIP_EXTENSIONS:
+                        continue
+
+                existing = earliest_by_path.get(path)
+                if existing is None or ts < existing[0]:
+                    earliest_by_path[path] = (ts, raw_orig)
+
+            scored: list[tuple[int, str, str, str]] = []
+            for path, (ts, raw_orig) in earliest_by_path.items():
+                fy = int(ts[:4])
+                sc = _score_path(path, fy, current_year)
+                scored.append((sc, path, ts, raw_orig))
+
+            scored.sort(key=lambda item: (-item[0], item[2], item[1]))
+            top_40 = scored[:40]
+
+            live_check_limit = 12
+            live_sem = asyncio.Semaphore(6)
+
+            async def _guarded_check(url: str) -> ForgottenPageCurrent:
+                async with live_sem:
+                    return await liveness_fn(url, host)
+
+            live_check_tasks = [
+                _guarded_check(f"https://{host}{item[1]}") for item in top_40[:live_check_limit]
+            ]
+            live_results = await asyncio.gather(*live_check_tasks)
+            paths_checked = len(live_results)
+
+            for idx, (sc, path, ts, raw_orig) in enumerate(top_40):
+                fy = int(ts[:4])
+                current_state = live_results[idx] if idx < len(live_results) else None
+                forgotten_pages.append(
+                    ForgottenPage(
+                        path=path,
+                        url=f"https://{host}{path}",
+                        first_seen=_format_wayback_date(ts),
+                        first_seen_year=fy,
+                        wayback_timestamp=ts,
+                        archive_url=f"https://web.archive.org/web/{ts}/{raw_orig}",
+                        replay_url=f"https://web.archive.org/web/{ts}if_/{raw_orig}",
+                        score=sc,
+                        score_reasons=_path_score_reasons(path, fy, current_year),
+                        current=current_state,
+                    )
+                )
 
         current_year = datetime.now(UTC).year
-        earliest_by_path: dict[str, tuple[str, str]] = {}
-        html_paths_seen = 0
-
-        for row in fp_rows:
-            if len(row) < 2:
-                continue
-            raw_orig, ts = row[0].strip(), row[1].strip()
-            if len(ts) < 4 or not ts[:4].isdigit():
-                continue
-            path = _normalize_forgotten_path(raw_orig, host)
-            if path is None:
-                continue
-            html_paths_seen += 1
-            comparison_path = _path_for_matching(path)
-            if comparison_path == "/":
-                continue
-            if any(comparison_path.startswith(p) for p in _SKIP_PREFIXES):
-                continue
-            last_seg = comparison_path.rsplit("/", 1)[-1]
-            if "." in last_seg:
-                ext = last_seg.rsplit(".", 1)[-1]
-                if ext in _SKIP_EXTENSIONS:
-                    continue
-
-            existing = earliest_by_path.get(path)
-            if existing is None or ts < existing[0]:
-                earliest_by_path[path] = (ts, raw_orig)
-
-        scored: list[tuple[int, str, str, str]] = []
-        for path, (ts, raw_orig) in earliest_by_path.items():
-            fy = int(ts[:4])
-            sc = _score_path(path, fy, current_year)
-            scored.append((sc, path, ts, raw_orig))
-
-        scored.sort(key=lambda item: (-item[0], item[2], item[1]))
-        top_40 = scored[:40]
-
-        # The UI initially presents eight paths. Check a small buffer above that
-        # rather than blocking the timeline response on thirty separate pages.
-        live_check_limit = 12
-        live_sem = asyncio.Semaphore(6)
-
-        async def _guarded_check(url: str) -> ForgottenPageCurrent:
-            async with live_sem:
-                return await liveness_fn(url, host)
-
-        live_check_tasks = [
-            _guarded_check(f"https://{host}{item[1]}") for item in top_40[:live_check_limit]
-        ]
-        live_results = await asyncio.gather(*live_check_tasks)
-
-        forgotten_pages: list[ForgottenPage] = []
-        for idx, (sc, path, ts, raw_orig) in enumerate(top_40):
-            fy = int(ts[:4])
-            current_state = live_results[idx] if idx < len(live_results) else None
-            forgotten_pages.append(
-                ForgottenPage(
-                    path=path,
-                    url=f"https://{host}{path}",
-                    first_seen=_format_wayback_date(ts),
-                    first_seen_year=fy,
-                    wayback_timestamp=ts,
-                    archive_url=f"https://web.archive.org/web/{ts}/{raw_orig}",
-                    replay_url=f"https://web.archive.org/web/{ts}if_/{raw_orig}",
-                    score=sc,
-                    score_reasons=_path_score_reasons(path, fy, current_year),
-                    current=current_state,
-                )
-            )
-
         first_snap_year = snapshots[0].year if snapshots else None
         resp_obj = TimelineResponse(
             domain=domain_info,
@@ -527,7 +536,7 @@ async def build_timeline_response(
             forgotten_pages=forgotten_pages,
             stats=TimelineStats(
                 html_paths_seen=html_paths_seen,
-                paths_checked=len(live_results),
+                paths_checked=paths_checked,
             ),
             cache={
                 "hit": False,

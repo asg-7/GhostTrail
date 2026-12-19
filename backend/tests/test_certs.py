@@ -209,3 +209,36 @@ async def test_synthetic_root_dates_are_marked_as_descendant_inferred():
     assert root.last_not_after == "2022-02-03"
     assert root.first_cert_id is None
     assert nodes["api.example.com"].evidence_origin == "direct"
+
+
+@pytest.mark.asyncio
+async def test_hedged_ct_fallback_beats_slow_crtsh():
+    import asyncio
+    from app.services.certs import _fetch_records_with_fallback
+
+    async def slow_crtsh(_host: str):
+        await asyncio.sleep(2.0)
+        return [], False
+
+    fast_record = RawCertRecord(
+        cert_id=501,
+        dedup_key="cs-fast",
+        issuer_display="Let's Encrypt",
+        names=["example.com"],
+        not_before="2023-01-01",
+        not_after="2024-01-01",
+    )
+
+    async def fast_certspotter(_host: str):
+        return [fast_record], False
+
+    records, truncated, source = await _fetch_records_with_fallback(
+        "example.com",
+        hedge_delay_s=0.05,
+        crtsh_fn=slow_crtsh,
+        certspotter_fn=fast_certspotter,
+    )
+    assert source == "certspotter"
+    assert truncated is False
+    assert len(records) == 1
+    assert records[0].dedup_key == "cs-fast"

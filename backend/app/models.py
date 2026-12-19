@@ -111,6 +111,7 @@ class Snapshot(BaseModel):
     timestamp: str
     original: str
     statuscode: Literal[200] = 200
+    digest: str | None = None
     replay_url: str
     archive_url: str
 

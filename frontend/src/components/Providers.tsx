@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TraceTransitionProvider } from "@/components/transition/TraceTransitionProvider";
+import { ContextCursor } from "@/components/ui/MotionPrimitives";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -15,5 +17,12 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
   );
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TraceTransitionProvider>
+        {children}
+        <ContextCursor />
+      </TraceTransitionProvider>
+    </QueryClientProvider>
+  );
 }

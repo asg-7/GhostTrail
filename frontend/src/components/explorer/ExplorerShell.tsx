@@ -2,27 +2,42 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useScan } from "@/hooks/useScan";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useExplorerStore } from "@/store/explorerStore";
 import { computeYearRange, countAtYear } from "@/lib/year";
 import { formatIsoDate } from "@/lib/format";
 import { ApiClientError } from "@/lib/api";
-import type { ForgottenPage } from "@/lib/types";
 import { SearchBar } from "@/components/search/SearchBar";
+import { DomainTraceLink } from "@/components/search/CuratedDirectory";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { Banner } from "@/components/ui/Banner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  OdometerNumber,
+  ScanlineFrame,
+  ThinkingOrb,
+} from "@/components/ui/MotionPrimitives";
+import { useOptionalTraceTransition } from "@/components/transition/TraceTransitionProvider";
 import { StackPills } from "./StackPills";
 import { TimePreview } from "./TimePreview";
 import { FootprintGraph } from "./FootprintGraph";
 import { TimelineBar } from "./TimelineBar";
-import { NodeDrawer } from "./NodeDrawer";
-import { Graveyard } from "./Graveyard";
+import { NodeDockedInspector, NodeDrawer } from "./NodeDrawer";
 import { ShareModal } from "@/components/share/ShareModal";
+
+const QUICK_SWITCH_DOMAINS = [
+  "wikipedia.org",
+  "github.com",
+  "vercel.com",
+  "openai.com",
+  "cloudflare.com",
+  "stripe.com",
+  "swiggy.com",
+  "nytimes.com",
+];
 
 interface ExplorerShellProps {
   domain: string;
@@ -31,9 +46,10 @@ interface ExplorerShellProps {
 export function ExplorerShell({ domain }: ExplorerShellProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const transition = useOptionalTraceTransition();
   const { certs, timeline, headers, anyPending, coldStart, timings } = useScan(domain);
-  const reducedMotion = useReducedMotion();
   const [shareOpen, setShareOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
 
   const year = useExplorerStore((s) => s.year);
   const playing = useExplorerStore((s) => s.playing);
@@ -44,7 +60,6 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
   const showIssuers = useExplorerStore((s) => s.showIssuers);
   const showLabels = useExplorerStore((s) => s.showLabels);
   const view = useExplorerStore((s) => s.view);
-  const previewOverride = useExplorerStore((s) => s.previewOverride);
 
   const initDomain = useExplorerStore((s) => s.initDomain);
   const setYear = useExplorerStore((s) => s.setYear);
@@ -61,7 +76,15 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
 
   const yearRange = computeYearRange(certs.data, timeline.data);
   const initializedRef = useRef<string>("");
-  const previewSectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (initializedRef.current === domain) return;
@@ -126,30 +149,20 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
   const certsRetryAfter =
     certs.error instanceof ApiClientError ? certs.error.retryAfterS : undefined;
 
-  function handleOpenInTimeMachine(page: ForgottenPage) {
-    setPlaying(false);
-    setPreviewOverride({
-      url: page.replay_url,
-      archiveUrl: page.archive_url,
-      path: page.path,
-      timestamp: page.wayback_timestamp,
-      year: page.first_seen_year,
-    });
-    previewSectionRef.current?.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
-      block: "nearest",
-    });
+  function navigateToDomain(nextHost: string) {
+    if (transition) {
+      transition.startTraceTransition(nextHost);
+    } else {
+      router.push(`/d/${encodeURIComponent(nextHost)}`);
+    }
   }
 
   return (
-    <div className="gt2-tool-shell min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+    <div className="gt2-tool-shell gt2-graphite-grain min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
       {/* Compact Header */}
       <header className="gt2-tool-header border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6">
-          <Link
-            href="/"
-            className="gt2-wordmark shrink-0"
-          >
+          <Link href="/" className="gt2-wordmark shrink-0">
             GHOSTTRAIL
           </Link>
 
@@ -159,7 +172,7 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
               compact
               buttonLabel="Trace"
               ariaLabel="Trace another public domain"
-              onSubmitDomain={(nextHost) => router.push(`/d/${encodeURIComponent(nextHost)}`)}
+              onSubmitDomain={navigateToDomain}
             />
           </div>
 
@@ -181,25 +194,74 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
             </Link>
           </div>
         </div>
+
+        {/* Fast switch curated domains bar */}
+        <div className="border-t border-[var(--border)]/70 bg-[var(--bg)]/60">
+          <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-1.5 sm:px-6">
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-dim)]">
+              Explore:
+            </span>
+            {QUICK_SWITCH_DOMAINS.map((host) => {
+              const active = host === domain;
+              return (
+                <DomainTraceLink
+                  key={host}
+                  host={host}
+                  className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] transition-colors ${
+                    active
+                      ? "border-[var(--signal)]/50 bg-[var(--signal)]/10 text-[var(--signal)]"
+                      : "border-[var(--border)] text-[var(--text-dim)] hover:border-[var(--signal)]/40 hover:text-[var(--text)]"
+                  }`}
+                >
+                  {host}
+                </DomainTraceLink>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
-      <main className="gt2-tool-main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
+      <main className="gt2-tool-main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
         {/* Live Source Status */}
         {(anyPending || coldStart) && (
-          <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-dim)]">
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-dim)]"
+          >
             <span>
               {coldStart
                 ? "Public sources are responding slowly; available evidence renders as it arrives."
                 : "Reading public sources:"}
             </span>
             <span className="font-mono">
-              CT: {certs.isPending ? "reading…" : certs.error ? "failed" : timings.certsMs !== null ? `${timings.certsMs} ms` : "ready"}
+              CT:{" "}
+              {certs.isPending
+                ? "reading…"
+                : certs.error
+                  ? "failed"
+                  : timings.certsMs !== null
+                    ? `${timings.certsMs} ms`
+                    : "ready"}
             </span>
             <span className="font-mono">
-              Wayback: {timeline.isPending ? "reading…" : timeline.error ? "failed" : timings.timelineMs !== null ? `${timings.timelineMs} ms` : "ready"}
+              Wayback:{" "}
+              {timeline.isPending
+                ? "reading…"
+                : timeline.error
+                  ? "failed"
+                  : timings.timelineMs !== null
+                    ? `${timings.timelineMs} ms`
+                    : "ready"}
             </span>
             <span className="font-mono">
-              HTTP: {headers.isPending ? "reading…" : headers.error ? "failed" : timings.headersMs !== null ? `${timings.headersMs} ms` : "ready"}
+              HTTP:{" "}
+              {headers.isPending
+                ? "reading…"
+                : headers.error
+                  ? "failed"
+                  : timings.headersMs !== null
+                    ? `${timings.headersMs} ms`
+                    : "ready"}
             </span>
           </div>
         )}
@@ -237,10 +299,10 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
           onRetry={() => headers.refetch()}
         />
 
-        {/* One responsive timeline controller; avoid duplicate playback and announcements. */}
+        {/* Single Sticky Responsive Timeline Controller */}
         <section
           aria-label="Timeline"
-          className="sticky top-2 z-30 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 shadow-sm sm:px-4"
+          className="sticky top-2 z-30 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2.5 shadow-sm backdrop-blur-sm sm:px-4"
         >
           {certs.isPending && timeline.isPending ? (
             <Skeleton className="h-10 w-full" />
@@ -270,17 +332,21 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
           )}
         </section>
 
-        {/* Desktop Split: TimePreview 42% / FootprintGraph 58% */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch lg:h-[min(70vh,640px)]">
+        {/* Primary Stage: Interactive Wayback (37%) + Obsidian Brain (63%) */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch lg:h-[min(74vh,680px)]">
           <section
-            ref={previewSectionRef}
             aria-label="Archived homepage time preview"
-            className="w-full lg:w-[42%] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] flex flex-col overflow-hidden aspect-[16/10] lg:aspect-auto"
+            className="w-full lg:w-[37%] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] flex flex-col overflow-hidden aspect-[16/10] lg:aspect-auto"
           >
             {timeline.isPending ? (
-              <div className="flex flex-1 flex-col gap-3 p-4">
-                <Skeleton className="h-6 w-48" />
-                <Skeleton className="flex-1 w-full" />
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
+                <ThinkingOrb
+                  size={68}
+                  tone="amber"
+                  compact
+                  label="WAYBACK CDX"
+                  sublabel={`Checking homepage history for ${domain}`}
+                />
               </div>
             ) : timeline.error ? (
               <div className="p-4">
@@ -295,25 +361,30 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
                 domain={domain}
                 snapshots={timeline.data?.snapshots ?? []}
                 year={currentYear}
-                previewOverride={previewOverride}
                 onJumpToYear={(y) => {
                   setPlaying(false);
                   setYear(y);
                 }}
-                onClearOverride={() => setPreviewOverride(null)}
               />
             )}
           </section>
 
           <section
             aria-label="Domain footprint groups"
-            className="w-full lg:w-[58%] h-[60vh] lg:h-auto border border-[var(--border)] bg-[var(--surface)] flex flex-col overflow-hidden relative"
+            className="w-full lg:w-[63%] h-[62vh] lg:h-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] flex flex-col overflow-hidden relative"
           >
             {certs.isPending ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-                <p className="text-sm text-[var(--text-dim)]">
-                  Reading certificate transparency logs…
-                </p>
+              <div className="flex flex-1 flex-col justify-between bg-[#030305]">
+                <ScanlineFrame tone="cyan" active height={10} />
+                <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <ThinkingOrb
+                    size={96}
+                    tone="cyan"
+                    label="READING CT LOGS"
+                    sublabel={`Resolving certificates & public hostnames for ${domain}`}
+                  />
+                </div>
+                <ScanlineFrame tone="neutral" active height={8} />
               </div>
             ) : certs.error ? (
               <div className="p-4">
@@ -352,38 +423,61 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
           </section>
         </div>
 
-        {/* Historical paths & redirects */}
-        <section aria-label="Historical paths and redirects" className="space-y-3 pt-2">
-          <div className="space-y-1">
-            <h2 className="text-lg font-medium text-[var(--text)]">
-              Historical paths &amp; redirects
-            </h2>
-            <p className="text-sm text-[var(--text-dim)]">
-              Pages preserved in public Wayback captures, with same-domain redirect chain tracing where supported.
-            </p>
-          </div>
-          {timeline.isPending ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-24 w-full rounded-[var(--radius-panel)]" />
-              ))}
+        {/* Desktop Docked Node Provenance Inspector */}
+        {isDesktop && (
+          <NodeDockedInspector node={selectedNode} onClose={() => setSelectedNodeId(null)} />
+        )}
+
+        {/* Obsidian Footprint Telemetry & Issuer Summary Strip */}
+        {certs.data && certs.data.years.first !== null && (
+          <section
+            aria-label="Obsidian certificate evidence summary"
+            className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 gt2-halftone-field"
+          >
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                  Public Certificate Telemetry · {domain}
+                </p>
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <span className="text-sm text-[var(--text)]">
+                    <OdometerNumber value={certs.data.total_certs_seen} /> certificates scanned
+                  </span>
+                  <span className="text-sm text-[var(--text-dim)]">
+                    First CT observation{" "}
+                    <span className="font-mono text-[var(--relic)]">{certs.data.years.first}</span>
+                  </span>
+                  <span className="text-sm text-[var(--text-dim)]">
+                    Visible in {currentYear}:{" "}
+                    <OdometerNumber value={currentSubdomainCount} className="text-[var(--signal)]" />
+                  </span>
+                </div>
+              </div>
+
+              {certs.data.summary.top_issuers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-dim)]">
+                    Top issuers
+                  </span>
+                  {certs.data.summary.top_issuers.slice(0, 4).map((iss) => (
+                    <span
+                      key={iss.name}
+                      className="rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--bg)]/80 px-2.5 py-0.5 font-mono text-xs text-[var(--text)]"
+                    >
+                      {iss.name} · {iss.count}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
-          ) : timeline.error ? (
-            <Banner
-              tone="error"
-              message="Couldn't check historical pages right now."
-              onRetry={() => timeline.refetch()}
-            />
-          ) : (
-            <Graveyard
-              pages={timeline.data?.forgotten_pages ?? []}
-              onOpenInTimeMachine={handleOpenInTimeMachine}
-            />
-          )}
-        </section>
+          </section>
+        )}
       </main>
 
-      <NodeDrawer node={selectedNode} onClose={() => setSelectedNodeId(null)} />
+      {/* Mobile / Tablet Drawer Modal */}
+      {!isDesktop && (
+        <NodeDrawer node={selectedNode} onClose={() => setSelectedNodeId(null)} />
+      )}
 
       <ShareModal
         open={shareOpen}

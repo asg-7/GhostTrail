@@ -218,3 +218,34 @@ async def test_check_page_liveness_traces_same_domain_chain_and_marks_cross_host
     assert external.location == "https://external.example/landing"
     assert external.final_url is None
     assert "leaves the target domain" in (external.incomplete_reason or "")
+
+
+@pytest.mark.asyncio
+async def test_timeline_fast_mode_skips_path_crawl_and_preserves_digest():
+    cache_store.clear_memory()
+    info = normalize_domain("digesttest.com")
+    calls: list[str] = []
+
+    async def fake_cdx(params):
+        pdict = dict(params)
+        calls.append(pdict["url"])
+        if pdict["url"] == "digesttest.com":
+            return [
+                ["20240101000000", "https://digesttest.com/", "200", "text/html", "HASH_SAME"],
+                ["20250101000000", "https://digesttest.com/", "200", "text/html", "HASH_SAME"],
+            ]
+        return []
+
+    async def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("liveness_fn must not run when include_paths=False")
+
+    resp, miss = await build_timeline_response(
+        info,
+        include_paths=False,
+        cdx_fn=fake_cdx,
+        liveness_fn=fail_if_called,
+    )
+    assert miss is True
+    assert "digesttest.com/*" not in calls
+    assert resp.forgotten_pages == []
+    assert [s.digest for s in resp.snapshots] == ["HASH_SAME", "HASH_SAME"]

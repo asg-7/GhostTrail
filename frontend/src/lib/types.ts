@@ -85,6 +85,7 @@ export interface Snapshot {
   timestamp: string;
   original: string;
   statuscode: 200;
+  digest?: string | null;
   replay_url: string;
   archive_url: string;
 }

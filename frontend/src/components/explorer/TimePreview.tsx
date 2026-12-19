@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Lock, Unlock, RefreshCw } from "lucide-react";
 import type { Snapshot } from "@/lib/types";
 import type { PreviewOverride } from "@/store/explorerStore";
 import { snapshotForYear } from "@/lib/year";
@@ -11,6 +11,16 @@ import { useResizeObserver } from "@/hooks/useResizeObserver";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { ScanlineFrame, ThinkingOrb } from "@/components/ui/MotionPrimitives";
+
+const MAX_FRAME_POOL = 4;
+
+interface PoolEntry {
+  url: string;
+  archiveUrl: string;
+  year: number | null;
+  digest?: string | null;
+}
 
 interface TimePreviewProps {
   domain: string;
@@ -33,11 +43,14 @@ export function TimePreview({
   const { width, height } = useResizeObserver(frameWrapRef);
   const reducedMotion = useReducedMotion();
 
-  const [interact, setInteract] = useState(false);
+  /* Interactable by default per redesign UX */
+  const [interact, setInteract] = useState(true);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
-  const [revisitedFromCache, setRevisitedFromCache] = useState(false);
+  const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({});
+  const [pool, setPool] = useState<PoolEntry[]>([]);
+  const [lastDisplayedUrl, setLastDisplayedUrl] = useState<string | null>(null);
+  const [elapsedTenths, setElapsedTenths] = useState(0);
 
   const sortedSnapshots = useMemo(
     () => [...snapshots].sort((a, b) => a.year - b.year),
@@ -48,11 +61,50 @@ export function TimePreview({
     [sortedSnapshots, year],
   );
 
-  const activeUrl = previewOverride?.url ?? resolved.snapshot?.replay_url ?? null;
-  const activeArchiveUrl = previewOverride?.archiveUrl ?? resolved.snapshot?.archive_url ?? null;
+  /* Digest deduplication: reuse an already-loaded different year's frame if consecutive years share identical capture digest */
+  const digestMatchedPoolEntry = useMemo(() => {
+    const snap = resolved.snapshot;
+    if (previewOverride || !snap?.digest) return null;
+    const match = pool.find(
+      (p) =>
+        p.url !== snap.replay_url &&
+        !p.url.startsWith(`${snap.replay_url}#`) &&
+        p.digest &&
+        p.digest === snap.digest &&
+        loadedUrls[p.url],
+    );
+    return match ?? null;
+  }, [previewOverride, resolved.snapshot, pool, loadedUrls]);
+
+  const rawActiveUrl =
+    previewOverride?.url ?? digestMatchedPoolEntry?.url ?? resolved.snapshot?.replay_url ?? null;
+  const activeArchiveUrl =
+    previewOverride?.archiveUrl ??
+    digestMatchedPoolEntry?.archiveUrl ??
+    resolved.snapshot?.archive_url ??
+    null;
   const activeSnapshotYear = previewOverride?.year ?? resolved.snapshot?.year ?? null;
   const activeTimestamp = previewOverride?.timestamp ?? resolved.snapshot?.timestamp ?? "";
+  const activeDigest = previewOverride ? null : resolved.snapshot?.digest ?? null;
 
+  const [debouncedUrl, setDebouncedUrl] = useState<string | null>(rawActiveUrl);
+
+  useEffect(() => {
+    if (!rawActiveUrl) {
+      setDebouncedUrl(null);
+      return;
+    }
+    if (archiveCache.hasLoaded(rawActiveUrl) || debouncedUrl === null) {
+      setDebouncedUrl(rawActiveUrl);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedUrl(rawActiveUrl);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [rawActiveUrl, debouncedUrl]);
+
+  const activeUrl = debouncedUrl;
   const effectiveUrl = useMemo(() => {
     if (!activeUrl || reloadNonce === 0) return activeUrl;
     const sep = activeUrl.includes("#") ? "&" : "#";
@@ -63,70 +115,124 @@ export function TimePreview({
     ? sortedSnapshots.findIndex((s) => s.year === resolved.snapshot?.year)
     : -1;
   const prevSnap = currentIdx > 0 ? sortedSnapshots[currentIdx - 1] : null;
+  const prevPrevSnap = currentIdx > 1 ? sortedSnapshots[currentIdx - 2] : null;
   const nextSnap =
     currentIdx >= 0 && currentIdx < sortedSnapshots.length - 1
       ? sortedSnapshots[currentIdx + 1]
       : null;
 
-  // Immediate ready display & cache state tracking when activeUrl changes (no second click required)
+  /* Reset iframe pool cleanly on domain switch */
   useEffect(() => {
-    if (!activeUrl) {
-      setLoadedUrl(null);
-      setTimedOut(false);
-      setRevisitedFromCache(false);
+    setPool([]);
+    setLastDisplayedUrl(null);
+    setReloadNonce(0);
+    setTimedOut(false);
+  }, [domain]);
+
+  /* Upsert active URL into bounded LRU iframe pool (<= 4 frames) */
+  useEffect(() => {
+    if (!effectiveUrl || !activeArchiveUrl) return;
+    const alreadyCached = Boolean(activeUrl && archiveCache.hasLoaded(activeUrl));
+    if (alreadyCached && effectiveUrl) {
+      setLoadedUrls((prev) => (prev[effectiveUrl] ? prev : { ...prev, [effectiveUrl]: true }));
+    }
+    setTimedOut(false);
+    setPool((prev) => {
+      const nextEntry: PoolEntry = {
+        url: effectiveUrl,
+        archiveUrl: activeArchiveUrl,
+        year: activeSnapshotYear,
+        digest: activeDigest,
+      };
+      const filtered = prev.filter((item) => item.url !== effectiveUrl);
+      return [nextEntry, ...filtered].slice(0, MAX_FRAME_POOL);
+    });
+  }, [effectiveUrl, activeUrl, activeArchiveUrl, activeSnapshotYear, activeDigest]);
+
+  /* Warm prev-1, prev-2, next, and earliest origin into pool + prefetch once primary loads */
+  useEffect(() => {
+    const isCurrentReady = Boolean(
+      effectiveUrl && (loadedUrls[effectiveUrl] || (activeUrl && archiveCache.hasLoaded(activeUrl))),
+    );
+    if (!isCurrentReady) return;
+
+    const candidates: PoolEntry[] = [];
+    for (const s of [prevSnap, prevPrevSnap, nextSnap, sortedSnapshots[0]]) {
+      if (!s) continue;
+      if (candidates.some((c) => c.url === s.replay_url)) continue;
+      candidates.push({
+        url: s.replay_url,
+        archiveUrl: s.archive_url,
+        year: s.year,
+        digest: s.digest,
+      });
+    }
+
+    if (candidates.length > 0) {
+      prepareAdjacentSnapshots(
+        candidates.slice(0, 2).map((c) => ({
+          replayUrl: c.url,
+          archiveUrl: c.archiveUrl,
+          year: c.year,
+        })),
+      );
+
+      setPool((prev) => {
+        const merged = [...prev];
+        for (const cand of candidates) {
+          if (merged.length >= MAX_FRAME_POOL) break;
+          if (!merged.some((m) => m.url === cand.url)) {
+            merged.push(cand);
+          }
+        }
+        return merged.slice(0, MAX_FRAME_POOL);
+      });
+    }
+  }, [effectiveUrl, activeUrl, loadedUrls, prevSnap, prevPrevSnap, nextSnap, sortedSnapshots]);
+
+  const revisitedFromCache = Boolean(
+    activeUrl && (archiveCache.hasLoaded(activeUrl) || loadedUrls[effectiveUrl ?? ""]),
+  );
+  const isCurrentLoaded = Boolean(effectiveUrl && (loadedUrls[effectiveUrl] || revisitedFromCache));
+  const isLoadingView = Boolean(effectiveUrl && !isCurrentLoaded && !timedOut);
+
+  /* Live elapsed tenths counter & 12s timeout while resolving uncached capture */
+  useEffect(() => {
+    if (!isLoadingView) {
+      setElapsedTenths(0);
       return;
     }
-    const alreadyLoaded = archiveCache.hasLoaded(activeUrl);
-    setRevisitedFromCache(alreadyLoaded);
-    setTimedOut(false);
-    setInteract(false);
-    setReloadNonce(0);
-    if (alreadyLoaded) {
-      setLoadedUrl(activeUrl);
-    } else {
-      setLoadedUrl(null);
-    }
-  }, [activeUrl]);
-
-  // Bounded preparation of immediate prev/next snapshots (max 2 lightweight prefetch hints)
-  useEffect(() => {
-    const adjacent: { replayUrl: string; archiveUrl: string; year: number | null }[] = [];
-    if (prevSnap) {
-      adjacent.push({
-        replayUrl: prevSnap.replay_url,
-        archiveUrl: prevSnap.archive_url,
-        year: prevSnap.year,
-      });
-    }
-    if (nextSnap) {
-      adjacent.push({
-        replayUrl: nextSnap.replay_url,
-        archiveUrl: nextSnap.archive_url,
-        year: nextSnap.year,
-      });
-    }
-    if (adjacent.length > 0) {
-      prepareAdjacentSnapshots(adjacent);
-    }
-  }, [prevSnap, nextSnap]);
-
-  // Timeout notice if Wayback frame has not responded within 12s
-  useEffect(() => {
-    if (!effectiveUrl || loadedUrl === effectiveUrl) return;
-    const timer = window.setTimeout(() => {
+    const started = performance.now();
+    const tickId = window.setInterval(() => {
+      setElapsedTenths(Math.floor((performance.now() - started) / 100));
+    }, 100);
+    const timeoutId = window.setTimeout(() => {
       setTimedOut(true);
       if (activeUrl && activeArchiveUrl) {
         archiveCache.markTimedOut(activeUrl, activeArchiveUrl, activeSnapshotYear);
       }
     }, 12_000);
-    return () => window.clearTimeout(timer);
-  }, [effectiveUrl, loadedUrl, activeUrl, activeArchiveUrl, activeSnapshotYear]);
+    return () => {
+      window.clearInterval(tickId);
+      window.clearTimeout(timeoutId);
+    };
+  }, [isLoadingView, activeUrl, activeArchiveUrl, activeSnapshotYear]);
 
   function warmNeighbor(snap: Snapshot | null) {
     if (!snap) return;
     prepareAdjacentSnapshots([
       { replayUrl: snap.replay_url, archiveUrl: snap.archive_url, year: snap.year },
     ]);
+    setPool((prev) => {
+      if (prev.some((p) => p.url === snap.replay_url)) return prev;
+      const entry: PoolEntry = {
+        url: snap.replay_url,
+        archiveUrl: snap.archive_url,
+        year: snap.year,
+        digest: snap.digest,
+      };
+      return [prev[0], entry, ...prev.slice(1)].filter(Boolean).slice(0, MAX_FRAME_POOL);
+    });
   }
 
   const scale = width > 0 ? Math.min(1, width / 1280) : 0.4;
@@ -140,8 +246,6 @@ export function TimePreview({
       </div>
     );
   }
-
-  const isLoadingFirstView = Boolean(effectiveUrl && loadedUrl !== effectiveUrl && !revisitedFromCache && !timedOut);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--surface)]">
@@ -172,6 +276,9 @@ export function TimePreview({
                 {revisitedFromCache && (
                   <span className="font-mono text-[10px] text-[var(--teal)]">Cached</span>
                 )}
+                {digestMatchedPoolEntry && (
+                  <span className="font-mono text-[10px] text-[var(--relic)]">Same digest</span>
+                )}
               </div>
               <p className="mt-0.5 font-mono text-xs text-[var(--relic)]">
                 {formatWaybackDate(activeTimestamp)}
@@ -191,7 +298,7 @@ export function TimePreview({
                 onMouseEnter={() => warmNeighbor(prevSnap)}
                 onFocus={() => warmNeighbor(prevSnap)}
                 onClick={() => prevSnap && onJumpToYear(prevSnap.year)}
-                className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-dim)] disabled:opacity-30 hover:text-[var(--text)]"
+                className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-dim)] transition-colors disabled:opacity-30 hover:border-[var(--signal)]/50 hover:text-[var(--text)]"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -202,12 +309,30 @@ export function TimePreview({
                 onMouseEnter={() => warmNeighbor(nextSnap)}
                 onFocus={() => warmNeighbor(nextSnap)}
                 onClick={() => nextSnap && onJumpToYear(nextSnap.year)}
-                className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-dim)] disabled:opacity-30 hover:text-[var(--text)]"
+                className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-dim)] transition-colors disabled:opacity-30 hover:border-[var(--signal)]/50 hover:text-[var(--text)]"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </>
           )}
+          <button
+            type="button"
+            aria-pressed={interact}
+            title={interact ? "Lock frame interaction" : "Unlock frame interaction"}
+            onClick={() => setInteract((value) => !value)}
+            className={`hidden sm:inline-flex h-8 items-center gap-1 rounded-md border px-2 font-mono text-[11px] transition-colors ${
+              interact
+                ? "border-[var(--signal)]/40 bg-[var(--signal)]/10 text-[var(--signal)]"
+                : "border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            {interact ? (
+              <Unlock className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Lock className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>{interact ? "Interactive" : "Locked"}</span>
+          </button>
           {activeArchiveUrl && (
             <a
               href={activeArchiveUrl}
@@ -222,63 +347,85 @@ export function TimePreview({
       </div>
 
       {!previewOverride && year !== null && activeSnapshotYear !== null && activeSnapshotYear !== year && (
-        <div className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--text-dim)]">
+        <div className="border-b border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-dim)]">
           {resolved.isFuture
             ? `The earliest archived snapshot is from ${activeSnapshotYear}.`
             : `No capture exists for ${year}; showing the nearest earlier capture from ${activeSnapshotYear}.`}
         </div>
       )}
 
-      <div ref={frameWrapRef} className="relative min-h-0 flex-1 overflow-hidden bg-[var(--bg)]">
-        {effectiveUrl ? (
+      <div
+        ref={frameWrapRef}
+        data-cursor-context={isCurrentLoaded && interact ? "LIVE ARCHIVE" : undefined}
+        className="relative min-h-0 flex-1 overflow-hidden bg-[var(--bg)] gt2-graphite-grain"
+      >
+        <ScanlineFrame tone="amber" active={isLoadingView} height={8} className="relative z-20" />
+
+        {pool.length > 0 ? (
           <>
-            {/* Persistent single iframe instance reused across date changes */}
-            <iframe
-              src={effectiveUrl}
-              sandbox="allow-same-origin"
-              referrerPolicy="no-referrer"
-              loading="eager"
-              title={`Archived homepage of ${domain} in ${activeSnapshotYear ?? year ?? ""}`}
-              onLoad={() => {
-                setLoadedUrl(effectiveUrl);
-                setTimedOut(false);
-                if (activeUrl && activeArchiveUrl) {
-                  archiveCache.markLoaded(activeUrl, activeArchiveUrl, activeSnapshotYear);
-                }
-              }}
-              style={{
-                width: "1280px",
-                height: `${virtualHeight}px`,
-                transform: `scale(${scale})`,
-                transformOrigin: "top left",
-                pointerEvents: interact ? "auto" : "none",
-                opacity: 1,
-                transition: reducedMotion ? "none" : "opacity 160ms ease-out",
-              }}
-              className="absolute left-0 top-0 border-0 bg-white"
-            />
+            {pool.map((slot) => {
+              const isActive = slot.url === effectiveUrl;
+              const isPreviousFallback =
+                isLoadingView && slot.url === lastDisplayedUrl && loadedUrls[slot.url];
+              const opacity = isActive
+                ? loadedUrls[slot.url] || revisitedFromCache
+                  ? 1
+                  : 0.08
+                : isPreviousFallback
+                  ? 0.24
+                  : 0;
 
-            {isLoadingFirstView && (
-              <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-md border border-[var(--border)] bg-[var(--surface)]/92 px-2.5 py-1 text-xs text-[var(--text-dim)]">
-                Loading Wayback capture…
+              return (
+                <iframe
+                  key={slot.url}
+                  src={slot.url}
+                  sandbox="allow-same-origin"
+                  referrerPolicy="no-referrer"
+                  loading="eager"
+                  aria-hidden={!isActive}
+                  title={
+                    isActive
+                      ? `Archived homepage of ${domain} in ${activeSnapshotYear ?? year ?? ""}`
+                      : `Cached capture of ${domain} (${slot.year ?? ""})`
+                  }
+                  onLoad={() => {
+                    setLoadedUrls((prev) => ({ ...prev, [slot.url]: true }));
+                    if (slot.url === effectiveUrl) {
+                      setTimedOut(false);
+                      setLastDisplayedUrl(slot.url);
+                    }
+                    archiveCache.markLoaded(slot.url, slot.archiveUrl, slot.year);
+                  }}
+                  style={{
+                    width: "1280px",
+                    height: `${virtualHeight}px`,
+                    transform: `scale(${scale})`,
+                    transformOrigin: "top left",
+                    pointerEvents: isActive && interact && isCurrentLoaded ? "auto" : "none",
+                    opacity,
+                    zIndex: isActive ? 2 : isPreviousFallback ? 1 : 0,
+                    filter: isPreviousFallback ? "grayscale(0.75) blur(1px)" : "none",
+                    transition: reducedMotion ? "none" : "opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                  className="absolute left-0 top-0 border-0 bg-white"
+                />
+              );
+            })}
+
+            {isLoadingView && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#030305]/65 px-4 text-center backdrop-blur-[2px]">
+                <ThinkingOrb
+                  size={56}
+                  tone="amber"
+                  compact
+                  label={`WAYBACK ${activeSnapshotYear ?? ""}`}
+                  sublabel={`Fetching capture ${(elapsedTenths / 10).toFixed(1)}s`}
+                />
               </div>
             )}
 
-            {loadedUrl === effectiveUrl && (
-              <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-pressed={interact}
-                  onClick={() => setInteract((value) => !value)}
-                  className="rounded-md border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2 text-xs text-[var(--text)] shadow-sm"
-                >
-                  {interact ? "Disable page interaction" : "Enable page interaction"}
-                </button>
-              </div>
-            )}
-
-            {timedOut && loadedUrl !== effectiveUrl && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[var(--surface)]/96 p-6 text-center">
+            {timedOut && isLoadingView && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[var(--surface)]/95 p-6 text-center">
                 <p className="max-w-sm text-sm text-[var(--text-dim)]">
                   The Internet Archive did not respond or blocked embedding for this capture.
                 </p>

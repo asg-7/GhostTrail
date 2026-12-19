@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { SearchBar } from "@/components/search/SearchBar";
 import { ScrollFieldCanvas } from "@/components/landing/ScrollFieldCanvas";
+import { CuratedDirectory, DomainTraceLink } from "@/components/search/CuratedDirectory";
+import { ScanlineFrame } from "@/components/ui/MotionPrimitives";
 
-const QUICK_STARTS = ["github.com", "vercel.com", "wikipedia.org"];
+const QUICK_STARTS = ["github.com", "vercel.com", "wikipedia.org", "openai.com", "cloudflare.com", "stripe.com"];
 
 export default function LandingPage() {
   return (
-    <div className="gt2-home relative">
+    <div className="gt2-home gt2-graphite-grain relative">
       <ScrollFieldCanvas />
       <div className="gt2-stage-scrim" aria-hidden="true" />
 
@@ -46,7 +48,9 @@ export default function LandingPage() {
                 <div className="gt2-quick-starts">
                   <span>Try</span>
                   {QUICK_STARTS.map((domain) => (
-                    <Link key={domain} href={`/d/${domain}`}>{domain}</Link>
+                    <DomainTraceLink key={domain} host={domain}>
+                      {domain}
+                    </DomainTraceLink>
                   ))}
                 </div>
               </div>
@@ -123,43 +127,22 @@ export default function LandingPage() {
             </div>
           </section>
 
-          <section className="gt2-detail-section gt2-footprint-section" id="obsidian-brain">
+          <section className="gt2-detail-section gt2-footprint-section gt2-halftone-field" id="obsidian-brain">
             <div className="gt2-detail-copy">
               <h2>The Obsidian Brain.<br /><em>Structure without chaos.</em></h2>
               <p>
-                Every subdomain rests in a deterministic cluster around the root domain rather than
-                drifting on a jittering physics simulation. Select any node to inspect direct versus
-                descendant-inferred evidence, or switch to Table view anytime.
+                Every subdomain rests in a hierarchical orbit around the root origin—distance
+                shows depth from root, node weight shows observed certificates, and stippled pixel
+                textures distinguish live, infrastructure, staging and non-resolving names.
               </p>
               <p className="gt2-detail-note">
                 First observed means earliest certificate found in public logs—not when the domain or
                 hostname was created.
               </p>
+              <ScanlineFrame tone="cyan" height={8} className="mt-6 max-w-xs" />
             </div>
-            <div className="gt2-evidence-list" aria-label="Obsidian Brain live trace examples">
-              <div>
-                <div>
-                  <strong>wikipedia.org</strong>
-                  <p>Inspect historical snapshots, public infrastructure nodes and current headers.</p>
-                </div>
-                <Link href="/d/wikipedia.org" className="gt2-inline-link">Open trace</Link>
-              </div>
-              <div>
-                <div>
-                  <strong>github.com</strong>
-                  <p>Compare direct root records against customer-facing and legacy host clusters.</p>
-                </div>
-                <Link href="/d/github.com" className="gt2-inline-link">Open trace</Link>
-              </div>
-              <div>
-                <div>
-                  <strong>github.com vs vercel.com</strong>
-                  <p>Place two public domains on the same year axis side by side.</p>
-                </div>
-                <Link href="/compare?a=github.com&b=vercel.com" className="gt2-inline-link">
-                  Compare
-                </Link>
-              </div>
+            <div className="relative z-10 w-full">
+              <CuratedDirectory />
             </div>
           </section>
 

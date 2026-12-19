@@ -495,9 +495,37 @@ button, input { font: inherit; }
 }
 .gt2-footprint-section {
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(340px,.85fr);
-  gap:clamp(55px,10vw,145px);
-  align-items:center;
+  grid-template-columns:minmax(260px,.72fr) minmax(0,1.28fr);
+  gap:clamp(42px,7vw,96px);
+  align-items:start;
+}
+.gt2-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  padding: 2px 16px;
+  border-top: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(3, 3, 5, 0.78);
+  backdrop-filter: blur(4px);
+}
+.gt2-directory-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.gt2-directory-row:hover {
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(17, 20, 27, 0.42);
+}
+@media (max-width: 720px) {
+  .gt2-directory-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .gt2-detail-copy h2,.gt2-timeline-heading h2,.gt2-archive-heading h2 {
   max-width:560px;
@@ -722,6 +750,60 @@ button, input { font: inherit; }
   .gt2-explanation,.gt2-footprint-section,.gt2-timeline-section,.gt2-archive-section,.gt2-boundary-section { grid-template-columns:1fr; gap:35px; }
   .gt2-evidence-list,.gt2-archive-index,.gt2-timeline-rail { max-width:760px; }
 }
+@keyframes gt2PageEnter {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.gt2-route-enter {
+  animation: gt2PageEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gt2-graphite-grain {
+  position: relative;
+}
+
+.gt2-graphite-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.036;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  mix-blend-mode: screen;
+}
+
+.gt2-halftone-field {
+  position: relative;
+}
+
+.gt2-halftone-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: radial-gradient(circle, rgba(242, 239, 233, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 18%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 18%, transparent 78%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt2-route-enter {
+    animation: none !important;
+  }
+}
+
 .gt2-stage-scrim {
   position: fixed;
   inset: 0;

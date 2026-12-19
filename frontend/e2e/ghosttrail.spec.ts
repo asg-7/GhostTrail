@@ -226,12 +226,10 @@ test.describe("GhostTrail E2E", () => {
     await page.locator("#trace").getByRole("button", { name: "Trace domain" }).click();
 
     await expect(page).toHaveURL(/\/d\/swiggy\.com/);
-    await expect(page.getByText("Cloudflare")).toBeVisible();
+    await expect(page.getByText("Cloudflare", { exact: true })).toBeVisible();
     await expect(page.getByTitle(/Archived homepage of swiggy\.com/i)).toBeVisible();
     await expect(page.getByLabel(/Obsidian Brain footprint visualization/i)).toBeVisible();
-
-    await page.getByRole("button", { name: /Inspect route/i }).first().click();
-    await expect(page.getByText(/Path & redirect inspector/i)).toBeVisible();
+    await expect(page.getByLabel("Historical paths and redirects")).toHaveCount(0);
 
     const slider = page.getByRole("slider", { name: "Timeline year" }).last();
     await slider.fill("2016");
@@ -247,7 +245,7 @@ test.describe("GhostTrail E2E", () => {
     await mockApi(page, state);
     await page.goto("/d/swiggy.com");
 
-    await expect(page.getByText("Cloudflare")).toBeVisible();
+    await expect(page.getByText("Cloudflare", { exact: true })).toBeVisible();
     const alert = page.locator('[role="alert"]:not(#__next-route-announcer__)').first();
     await expect(alert).toContainText(/crt\.sh is taking too long/i, { timeout: 15_000 });
 
@@ -259,7 +257,7 @@ test.describe("GhostTrail E2E", () => {
   test("5. Share modal triggers PNG download with expected filename @share-download", async ({ page }) => {
     await mockApi(page);
     await page.goto("/d/swiggy.com");
-    await expect(page.getByText("Cloudflare")).toBeVisible();
+    await expect(page.getByText("Cloudflare", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Share card" }).click();
     const [download] = await Promise.all([
@@ -281,7 +279,7 @@ test.describe("GhostTrail E2E", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockApi(page);
     await page.goto("/d/swiggy.com");
-    await expect(page.getByText("Cloudflare")).toBeVisible();
+    await expect(page.getByText("Cloudflare", { exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Table" }).click();
     await page.getByText("www.swiggy.com").click();
     await expect(page.getByRole("dialog", { name: /Details for www\.swiggy\.com/i })).toBeVisible();
