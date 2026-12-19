@@ -20,6 +20,10 @@ describe("Sprint C components", () => {
           state: "gone",
           status: 404,
           location: null,
+          redirect_chain: [{ url: "https://swiggy.com/careers", status: 301 }],
+          final_url: "https://swiggy.com/404",
+          chain_complete: false,
+          incomplete_reason: "Redirect leaves the target domain; external destination was not probed.",
           checked_at: "2026-01-01T00:00:00Z",
         },
       },
@@ -50,6 +54,9 @@ describe("Sprint C components", () => {
     fireEvent.click(screen.getByRole("button", { name: /Unavailable 1/ }));
     expect(screen.getByText("/careers")).toBeInTheDocument();
     expect(screen.queryByText("/about")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Inspect route/i }));
+    expect(screen.getByText(/Incomplete chain:/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Preview capture/i }));
     expect(onOpen).toHaveBeenCalledWith(pages[0]);

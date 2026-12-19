@@ -352,14 +352,14 @@ export function ExplorerShell({ domain }: ExplorerShellProps) {
           </section>
         </div>
 
-        {/* Historical paths */}
-        <section aria-label="Historical paths" className="space-y-3 pt-2">
+        {/* Historical paths & redirects */}
+        <section aria-label="Historical paths and redirects" className="space-y-3 pt-2">
           <div className="space-y-1">
             <h2 className="text-lg font-medium text-[var(--text)]">
-              Historical paths
+              Historical paths &amp; redirects
             </h2>
             <p className="text-sm text-[var(--text-dim)]">
-              Pages preserved in public Wayback captures, with a lightweight check of whether each path responds today.
+              Pages preserved in public Wayback captures, with same-domain redirect chain tracing where supported.
             </p>
           </div>
           {timeline.isPending ? (

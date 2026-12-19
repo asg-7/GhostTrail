@@ -119,6 +119,10 @@ class ForgottenPageCurrent(BaseModel):
     state: PageState
     status: int | None
     location: str | None
+    final_url: str | None = None
+    redirect_chain: list[RedirectHop] = Field(default_factory=list)
+    chain_complete: bool = True
+    incomplete_reason: str | None = None
     checked_at: str
 
 

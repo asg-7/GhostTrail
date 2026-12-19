@@ -1,11 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Maximize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { BUCKET_COLORS, NON_ROOT_BUCKETS, TOKENS } from "@/lib/colors";
 import { formatNumber } from "@/lib/format";
 import { countAtYear, newInYear, visibleNodes } from "@/lib/year";
+import { useResizeObserver } from "@/hooks/useResizeObserver";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { Bucket, CertNode, CertsResponse, NonRootBucket } from "@/lib/types";
 import { NodeTable } from "./NodeTable";
 import { GraphLegend } from "./GraphLegend";
+
+export type FrozenPositionMap = Record<string, { x: number; y: number }>;
 
 interface FootprintGraphProps {
   certs: CertsResponse;
@@ -23,20 +29,139 @@ interface FootprintGraphProps {
   onSetShowIssuers: (show: boolean) => void;
   onSetShowLabels: (mode: "auto" | "all" | "none") => void;
   onSetView: (view: "graph" | "table") => void;
+  onPositionsFrozen?: (positions: FrozenPositionMap) => void;
 }
 
-const GROUPS: { key: NonRootBucket; title: string; description: string }[] = [
-  { key: "customer", title: "Public-facing", description: "Hosts that appear to serve the public product or website." },
-  { key: "internal", title: "Internal & staging", description: "Names that suggest development, test or internal environments." },
-  { key: "infra", title: "Infrastructure", description: "API, mail, CDN and operational hostnames." },
-  { key: "ghost", title: "No longer resolving", description: "Past certificate names with no current public DNS answer." },
-  { key: "other", title: "Unclassified", description: "Names that do not fit the current keyword categories." },
-];
+interface PositionedNode {
+  node: CertNode;
+  x: number;
+  y: number;
+  radius: number;
+  angle: number;
+  hubX: number;
+  hubY: number;
+}
 
-function statusLabel(node: CertNode): string {
+interface ClusterHub {
+  key: NonRootBucket;
+  title: string;
+  x: number;
+  y: number;
+  angle: number;
+  count: number;
+  color: string;
+}
+
+const CLUSTER_CONFIG: Record<NonRootBucket, { title: string; angleDeg: number }> = {
+  customer: { title: "Public-facing", angleDeg: -145 },
+  infra: { title: "Infrastructure", angleDeg: -35 },
+  internal: { title: "Internal & staging", angleDeg: 30 },
+  ghost: { title: "Ghost / Legacy", angleDeg: 145 },
+  other: { title: "Unclassified", angleDeg: 90 },
+};
+
+function statusText(node: CertNode): string {
   if (node.resolves === true) return "DNS resolves";
   if (node.resolves === false) return "No DNS answer";
   return "DNS unknown";
+}
+
+function originText(node: CertNode): string {
+  if (node.evidence_origin === "descendant_inferred") return "Inferred from subdomains";
+  if (node.evidence_origin === "none") return "No direct certificate";
+  if (node.evidence_origin === "direct") return "Direct CT evidence";
+  return "Provenance unavailable";
+}
+
+/**
+ * Deterministic Obsidian Brain layout: places the root at (0,0), creates five
+ * anatomical category lobes around it, and lays nodes onto concentric arcs so
+ * nothing jitters or requires continuous physics simulation.
+ */
+function computeObsidianBrainLayout(
+  nodes: CertNode[],
+  root: CertNode | null,
+  focusBucket: NonRootBucket | null,
+  compact: boolean,
+): { positioned: PositionedNode[]; hubs: ClusterHub[]; nodeById: Map<string, PositionedNode> } {
+  const positioned: PositionedNode[] = [];
+  const nodeById = new Map<string, PositionedNode>();
+  const hubs: ClusterHub[] = [];
+
+  if (root) {
+    const rootPos: PositionedNode = {
+      node: root,
+      x: 0,
+      y: 0,
+      radius: compact ? 9 : 11,
+      angle: 0,
+      hubX: 0,
+      hubY: 0,
+    };
+    positioned.push(rootPos);
+    nodeById.set(root.id, rootPos);
+  }
+
+  const byBucket = new Map<NonRootBucket, CertNode[]>();
+  for (const meta of NON_ROOT_BUCKETS) byBucket.set(meta.key, []);
+  for (const n of nodes) {
+    if (n.bucket === "root") continue;
+    byBucket.get(n.bucket)?.push(n);
+  }
+
+  const hubRadius = compact ? 74 : 92;
+  const baseRing = compact ? 115 : 140;
+  const ringStep = compact ? 28 : 34;
+
+  for (const meta of NON_ROOT_BUCKETS) {
+    const cfg = CLUSTER_CONFIG[meta.key];
+    const bucketNodes = (byBucket.get(meta.key) ?? []).sort(
+      (a, b) => b.cert_count - a.cert_count || a.fqdn.localeCompare(b.fqdn),
+    );
+    if (focusBucket && focusBucket !== meta.key) continue;
+
+    const centerAngle = (cfg.angleDeg * Math.PI) / 180;
+    const hubX = Math.cos(centerAngle) * hubRadius;
+    const hubY = Math.sin(centerAngle) * hubRadius;
+    hubs.push({
+      key: meta.key,
+      title: cfg.title,
+      x: hubX,
+      y: hubY,
+      angle: centerAngle,
+      count: bucketNodes.length,
+      color: BUCKET_COLORS[meta.key],
+    });
+
+    if (bucketNodes.length === 0) continue;
+
+    const maxSpread = focusBucket ? Math.PI * 1.15 : 0.92;
+    let index = 0;
+    let ring = 0;
+    while (index < bucketNodes.length) {
+      const ringRadius = baseRing + ring * ringStep;
+      const arcCapacity = Math.max(4, Math.floor((ringRadius * maxSpread) / 26));
+      const slice = bucketNodes.slice(index, index + arcCapacity);
+      const countInRing = slice.length;
+
+      for (let i = 0; i < countInRing; i++) {
+        const frac = countInRing === 1 ? 0 : i / (countInRing - 1) - 0.5;
+        const theta = centerAngle + frac * maxSpread;
+        const x = Math.cos(theta) * ringRadius;
+        const y = Math.sin(theta) * ringRadius;
+        const node = slice[i];
+        const radius = Math.min(7.5, Math.max(3.2, 2.8 + Math.log2(node.cert_count + 1) * 0.95));
+        const pNode: PositionedNode = { node, x, y, radius, angle: theta, hubX, hubY };
+        positioned.push(pNode);
+        nodeById.set(node.id, pNode);
+      }
+
+      index += countInRing;
+      ring += 1;
+    }
+  }
+
+  return { positioned, hubs, nodeById };
 }
 
 export function FootprintGraph({
@@ -55,35 +180,291 @@ export function FootprintGraph({
   onSetShowIssuers,
   onSetShowLabels,
   onSetView,
+  onPositionsFrozen,
 }: FootprintGraphProps) {
-  const [expandedGroups, setExpandedGroups] = useState<Set<NonRootBucket>>(new Set());
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { width, height } = useResizeObserver(wrapRef);
+  const reducedMotion = useReducedMotion();
+
+  const [focusBucket, setFocusBucket] = useState<NonRootBucket | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragRef = useRef<{ active: boolean; moved: boolean; startX: number; startY: number; origX: number; origY: number }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
+
   const nodesAtYear = useMemo(
     () => visibleNodes(certs.nodes, year, bucketFilter),
     [certs.nodes, year, bucketFilter],
   );
   const root = certs.nodes.find((node) => node.bucket === "root") ?? null;
-  const children = useMemo(
-    () =>
-      GROUPS.map((group) => ({
-        ...group,
-        nodes: nodesAtYear
-          .filter((node) => node.bucket === group.key)
-          .sort((a, b) => a.fqdn.localeCompare(b.fqdn)),
-      })),
-    [nodesAtYear],
+
+  const layout = useMemo(
+    () => computeObsidianBrainLayout(nodesAtYear, root, focusBucket, compact),
+    [nodesAtYear, root, focusBucket, compact],
   );
+
+  // Sync frozen map positions cleanly if ShareCard or callers consume them
+  useEffect(() => {
+    if (!onPositionsFrozen) return;
+    const map: FrozenPositionMap = {};
+    for (const p of layout.positioned) {
+      map[p.node.id] = { x: p.x, y: p.y };
+    }
+    onPositionsFrozen(map);
+  }, [layout.positioned, onPositionsFrozen]);
 
   const totalCount = countAtYear(certs, year);
   const yearlyNew = newInYear(certs, year);
   const shownCount = nodesAtYear.filter((node) => node.bucket !== "root").length;
+  const isSparse = shownCount > 0 && shownCount < 4;
 
-  function toggleExpanded(key: NonRootBucket) {
-    setExpandedGroups((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const hoveredItem = useMemo(
+    () => (hoverNodeId ? layout.nodeById.get(hoverNodeId) ?? null : null),
+    [hoverNodeId, layout.nodeById],
+  );
+
+  // Draw deterministic Obsidian Brain onto HTML5 Canvas
+  useEffect(() => {
+    if (view === "table" && !compact) return;
+    const canvas = canvasRef.current;
+    if (!canvas || width <= 0 || height <= 0) return;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cx = width * 0.5 + pan.x;
+    const cy = height * 0.5 + pan.y;
+    const baseFit = Math.min(width, height) / (compact ? 420 : 520);
+    const scale = Math.max(0.45, Math.min(3.5, baseFit * zoom));
+
+    ctx.clearRect(0, 0, width, height);
+
+    // Subtle concentric obsidian depth rings
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (const ringR of [92, 140, 208, 276]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(155, 165, 178, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    const activeFocusId = hoverNodeId || selectedNodeId;
+
+    // 1. Draw root -> cluster hubs curved neural trunks
+    for (const hub of layout.hubs) {
+      if (hub.count === 0) continue;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      const ctrlX = hub.x * 0.45 - hub.y * 0.14;
+      const ctrlY = hub.y * 0.45 + hub.x * 0.14;
+      ctx.quadraticCurveTo(ctrlX * scale, ctrlY * scale, hub.x * scale, hub.y * scale);
+      ctx.strokeStyle =
+        focusBucket === hub.key ? `${hub.color}66` : "rgba(148, 163, 184, 0.18)";
+      ctx.lineWidth = focusBucket === hub.key ? 1.5 : 1;
+      ctx.stroke();
+    }
+
+    // 2. Draw neural links from hub (or parent node) -> subdomain nodes
+    for (const item of layout.positioned) {
+      if (item.node.bucket === "root") continue;
+      const parentItem =
+        item.node.parent && item.node.parent !== root?.id
+          ? layout.nodeById.get(item.node.parent)
+          : null;
+      const sx = parentItem ? parentItem.x : item.hubX;
+      const sy = parentItem ? parentItem.y : item.hubY;
+      const isHighlighted =
+        activeFocusId === item.node.id ||
+        (parentItem && activeFocusId === parentItem.node.id);
+      const nodeColor = BUCKET_COLORS[item.node.bucket];
+
+      ctx.beginPath();
+      ctx.moveTo(sx * scale, sy * scale);
+      const mx = (sx + item.x) * 0.5 - (item.y - sy) * 0.12;
+      const my = (sy + item.y) * 0.5 + (item.x - sx) * 0.12;
+      ctx.quadraticCurveTo(mx * scale, my * scale, item.x * scale, item.y * scale);
+      ctx.strokeStyle = isHighlighted
+        ? `${nodeColor}CC`
+        : item.node.bucket === "ghost"
+          ? "rgba(196, 181, 253, 0.14)"
+          : "rgba(148, 163, 184, 0.14)";
+      ctx.lineWidth = isHighlighted ? 1.5 : 0.7;
+      ctx.stroke();
+    }
+
+    // 3. Draw cluster hub markers
+    for (const hub of layout.hubs) {
+      if (hub.count === 0) continue;
+      ctx.beginPath();
+      ctx.arc(hub.x * scale, hub.y * scale, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#090B0F";
+      ctx.fill();
+      ctx.strokeStyle = hub.color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      if (!compact) {
+        ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
+        ctx.fillStyle = TOKENS.textDim;
+        ctx.textAlign = hub.x >= 0 ? "left" : "right";
+        const offsetX = hub.x >= 0 ? 9 : -9;
+        ctx.fillText(`${hub.title} (${hub.count})`, hub.x * scale + offsetX, hub.y * scale + 3);
+      }
+    }
+
+    // 4. Draw nodes
+    const labelBoxes: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    for (const item of layout.positioned) {
+      const { node, x, y, radius } = item;
+      const px = x * scale;
+      const py = y * scale;
+      const isRoot = node.bucket === "root";
+      const isGhost = node.bucket === "ghost";
+      const isSelected = selectedNodeId === node.id;
+      const isHovered = hoverNodeId === node.id;
+      const color = BUCKET_COLORS[node.bucket];
+
+      // Ghost / descendant_inferred dashed outer ring
+      if (isGhost || (isRoot && node.evidence_origin === "descendant_inferred")) {
+        ctx.save();
+        ctx.setLineDash([2.5, 2.5]);
+        ctx.beginPath();
+        ctx.arc(px, py, radius + 3.5, 0, Math.PI * 2);
+        ctx.strokeStyle = isGhost ? "rgba(196, 181, 253, 0.65)" : "rgba(214, 178, 122, 0.75)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (isSelected || isHovered) {
+        ctx.beginPath();
+        ctx.arc(px, py, radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = TOKENS.signal;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = isGhost ? 0.55 : 0.94;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      if (isRoot) {
+        ctx.beginPath();
+        ctx.arc(px, py, radius + 2, 0, Math.PI * 2);
+        ctx.strokeStyle = TOKENS.signal;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Labels with collision suppression
+      const wantLabel =
+        isRoot ||
+        isSelected ||
+        isHovered ||
+        (showLabels === "all" && !compact) ||
+        (showLabels === "auto" && !compact && (node.cert_count >= 5 || layout.positioned.length <= 24));
+
+      if (wantLabel) {
+        const text = isRoot
+          ? node.fqdn
+          : showIssuers && node.issuers[0] && (isSelected || isHovered)
+            ? `${node.label} (${node.issuers[0]})`
+            : node.label;
+        ctx.font = isRoot
+          ? '600 11px "JetBrains Mono", ui-monospace, monospace'
+          : '400 10px "JetBrains Mono", ui-monospace, monospace';
+        const metrics = ctx.measureText(text);
+        const tw = metrics.width;
+        const lx = px + radius + 6;
+        const ly = py + 3;
+        const box = { x1: lx - 2, y1: ly - 10, x2: lx + tw + 4, y2: ly + 3 };
+
+        const overlaps =
+          !isRoot &&
+          !isSelected &&
+          !isHovered &&
+          labelBoxes.some(
+            (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2),
+          );
+
+        if (!overlaps) {
+          labelBoxes.push(box);
+          ctx.textAlign = "left";
+          ctx.fillStyle = isRoot || isSelected || isHovered ? TOKENS.text : TOKENS.textDim;
+          ctx.fillText(text, lx, ly);
+        }
+      }
+    }
+
+    ctx.restore();
+  }, [
+    layout,
+    width,
+    height,
+    zoom,
+    pan,
+    selectedNodeId,
+    hoverNodeId,
+    focusBucket,
+    showLabels,
+    showIssuers,
+    compact,
+    view,
+    root?.id,
+    reducedMotion,
+  ]);
+
+  function findHitNode(clientX: number, clientY: number): PositionedNode | null {
+    const canvas = canvasRef.current;
+    if (!canvas || width <= 0 || height <= 0) return null;
+    const rect = canvas.getBoundingClientRect();
+    const cx = width * 0.5 + pan.x;
+    const cy = height * 0.5 + pan.y;
+    const baseFit = Math.min(width, height) / (compact ? 420 : 520);
+    const scale = Math.max(0.45, Math.min(3.5, baseFit * zoom));
+
+    const worldX = (clientX - rect.left - cx) / scale;
+    const worldY = (clientY - rect.top - cy) / scale;
+
+    let closest: PositionedNode | null = null;
+    let minD2 = (16 / scale) * (16 / scale);
+    for (const p of layout.positioned) {
+      const dx = p.x - worldX;
+      const dy = p.y - worldY;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= minD2) {
+        minD2 = d2;
+        closest = p;
+      }
+    }
+    return closest;
+  }
+
+  function resetView() {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setFocusBucket(null);
   }
 
   return (
@@ -91,8 +472,8 @@ export function FootprintGraph({
       <div className="border-b border-[var(--border)] px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-dim)]">
-              Public footprint
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+              Obsidian Brain · Public footprint
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="font-mono text-2xl font-semibold tracking-tight text-[var(--text)]">
@@ -102,7 +483,9 @@ export function FootprintGraph({
                 subdomains observed by {year ?? "—"}
               </span>
               {yearlyNew > 0 && (
-                <span className="text-xs text-[var(--signal)]">+{formatNumber(yearlyNew)} first seen this year</span>
+                <span className="text-xs text-[var(--signal)]">
+                  +{formatNumber(yearlyNew)} first seen this year
+                </span>
               )}
             </div>
             {certs.omitted.count > 0 && (
@@ -110,33 +493,37 @@ export function FootprintGraph({
                 Showing {formatNumber(shownCount)} loaded names. {formatNumber(certs.omitted.count)} additional names are omitted from this response.
               </p>
             )}
+            {isSparse && (
+              <p className="mt-1 text-xs text-[var(--relic)]">
+                Sparse public certificate records for {year ?? "this period"}; only directly observed entries are drawn.
+              </p>
+            )}
           </div>
 
           {!compact && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div role="tablist" aria-label="Footprint display" className="inline-flex border-b border-[var(--border)]">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "graph"}
-                  onClick={() => onSetView("graph")}
-                  className={`px-3 py-2 text-sm ${view === "graph" ? "border-b-2 border-[var(--signal)] text-[var(--text)]" : "text-[var(--text-dim)] hover:text-[var(--text)]"}`}
-                >
-                  Groups
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "table"}
-                  onClick={() => onSetView("table")}
-                  className={`px-3 py-2 text-sm ${view === "table" ? "border-b-2 border-[var(--signal)] text-[var(--text)]" : "text-[var(--text-dim)] hover:text-[var(--text)]"}`}
-                >
-                  Table
-                </button>
-              </div>
+            <div role="tablist" aria-label="Footprint display" className="inline-flex border-b border-[var(--border)]">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "graph"}
+                onClick={() => onSetView("graph")}
+                className={`px-3 py-2 text-sm whitespace-nowrap ${view === "graph" ? "border-b-2 border-[var(--signal)] text-[var(--text)]" : "text-[var(--text-dim)] hover:text-[var(--text)]"}`}
+              >
+                Obsidian Brain
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "table"}
+                onClick={() => onSetView("table")}
+                className={`px-3 py-2 text-sm whitespace-nowrap ${view === "table" ? "border-b-2 border-[var(--signal)] text-[var(--text)]" : "text-[var(--text-dim)] hover:text-[var(--text)]"}`}
+              >
+                Table
+              </button>
             </div>
           )}
         </div>
+
         {view === "graph" && !compact && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <GraphLegend
@@ -153,7 +540,7 @@ export function FootprintGraph({
                   onChange={(event) => onSetShowIssuers(event.target.checked)}
                   className="accent-[var(--signal)]"
                 />
-                Show certificate issuers
+                Issuers
               </label>
               <label className="inline-flex items-center gap-2">
                 Labels
@@ -182,93 +569,152 @@ export function FootprintGraph({
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-5">
-          {root && (
-            <div className="mb-5 border-b border-[var(--border)] pb-4">
+        <div className="relative flex min-h-0 flex-1 flex-col bg-[#030305]">
+          <div
+            ref={wrapRef}
+            className="relative min-h-[260px] flex-1 overflow-hidden select-none"
+          >
+            <canvas
+              ref={canvasRef}
+              aria-label={`Obsidian Brain footprint visualization for ${certs.domain.display}`}
+              className="block h-full w-full cursor-grab active:cursor-grabbing"
+              onPointerDown={(e) => {
+                dragRef.current = {
+                  active: true,
+                  moved: false,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  origX: pan.x,
+                  origY: pan.y,
+                };
+              }}
+              onPointerMove={(e) => {
+                if (dragRef.current.active) {
+                  const dx = e.clientX - dragRef.current.startX;
+                  const dy = e.clientY - dragRef.current.startY;
+                  if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+                    dragRef.current.moved = true;
+                  }
+                  setPan({ x: dragRef.current.origX + dx, y: dragRef.current.origY + dy });
+                  return;
+                }
+                const hit = findHitNode(e.clientX, e.clientY);
+                onHoverNode(hit?.node.id ?? null);
+              }}
+              onPointerUp={(e) => {
+                const wasDrag = dragRef.current.moved;
+                dragRef.current.active = false;
+                if (!wasDrag) {
+                  const hit = findHitNode(e.clientX, e.clientY);
+                  if (hit) onSelectNode(hit.node.id);
+                }
+              }}
+              onPointerLeave={() => {
+                dragRef.current.active = false;
+                onHoverNode(null);
+              }}
+              onWheel={(e) => {
+                if (compact) return;
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 1.12 : 0.9;
+                setZoom((z) => Math.max(0.55, Math.min(3.2, Number((z * delta).toFixed(2)))));
+              }}
+            />
+
+            {/* Cluster focus & canvas controls */}
+            {!compact && (
+              <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-1.5">
+                {focusBucket && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusBucket(null)}
+                    className="rounded-md border border-[var(--signal)]/50 bg-[var(--surface)]/90 px-2.5 py-1.5 text-xs text-[var(--signal)]"
+                  >
+                    Show all clusters
+                  </button>
+                )}
+                {!focusBucket &&
+                  layout.hubs
+                    .filter((h) => h.count > 0)
+                    .map((h) => (
+                      <button
+                        key={h.key}
+                        type="button"
+                        onClick={() => setFocusBucket(h.key)}
+                        className="hidden sm:inline-flex rounded-md border border-[var(--border)] bg-[var(--surface)]/85 px-2 py-1 text-[11px] text-[var(--text-dim)] hover:text-[var(--text)]"
+                      >
+                        Focus {h.title}
+                      </button>
+                    ))}
+              </div>
+            )}
+
+            <div className="absolute bottom-3 right-3 z-10 flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Zoom in Obsidian Brain"
+                onClick={() => setZoom((z) => Math.min(3.2, Number((z * 1.2).toFixed(2))))}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)]/90 text-[var(--text-dim)] hover:text-[var(--text)]"
+              >
+                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out Obsidian Brain"
+                onClick={() => setZoom((z) => Math.max(0.55, Number((z * 0.85).toFixed(2))))}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)]/90 text-[var(--text-dim)] hover:text-[var(--text)]"
+              >
+                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Reset Obsidian Brain view"
+                onClick={resetView}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)]/90 text-[var(--text-dim)] hover:text-[var(--text)]"
+              >
+                {focusBucket ? (
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            {/* Hover preview card */}
+            {hoveredItem && (
+              <div
+                role="status"
+                className="pointer-events-none absolute left-3 top-3 z-10 max-w-xs rounded-md border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-2 text-xs"
+              >
+                <p className="truncate font-mono font-medium text-[var(--text)]">
+                  {hoveredItem.node.fqdn}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-dim)]">
+                  {hoveredItem.node.first_seen_year} · {statusText(hoveredItem.node)} · {originText(hoveredItem.node)}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Accessible quick-tap strip below brain for keyboard / mobile fallback */}
+          {!compact && root && (
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs text-[var(--text-dim)]">
               <button
                 type="button"
                 onClick={() => onSelectNode(root.id)}
-                className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${selectedNodeId === root.id ? "border-[var(--signal)] bg-[var(--signal)]/5" : "border-[var(--border)] bg-[var(--bg)] hover:border-[var(--text-dim)]"}`}
+                className="truncate text-left font-mono text-[var(--text)] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--signal)]"
               >
-                <span className="min-w-0">
-                  <span className="block text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">Root domain</span>
-                  <span className="mt-1 block truncate font-mono text-sm font-semibold text-[var(--text)]">{root.fqdn}</span>
-                </span>
-                <span className="text-xs text-[var(--text-dim)]">Open root details</span>
+                Origin: {root.fqdn}
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetView("table")}
+                className="shrink-0 text-[var(--signal)] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--signal)]"
+              >
+                Open full table ({formatNumber(nodesAtYear.length)})
               </button>
             </div>
           )}
-
-          <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-2">
-            {children.map((group) => {
-              const expanded = expandedGroups.has(group.key);
-              const limit = compact ? 5 : 8;
-              const list = expanded ? group.nodes : group.nodes.slice(0, limit);
-              return (
-                <section key={group.key} className="min-w-0">
-                  <div className="flex items-baseline justify-between gap-3 border-b border-[var(--border)] pb-2">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-semibold text-[var(--text)]">{group.title}</h3>
-                      {!compact && (
-                        <p className="mt-1 text-xs text-[var(--text-dim)]">{group.description}</p>
-                      )}
-                    </div>
-                    <span className="shrink-0 font-mono text-xs text-[var(--text-dim)]">{group.nodes.length}</span>
-                  </div>
-
-                  {group.nodes.length === 0 ? (
-                    <p className="py-3 text-xs text-[var(--text-dim)]">No names in this group for the selected year.</p>
-                  ) : (
-                    <div className="divide-y divide-[var(--border)]/70">
-                      {list.map((node) => {
-                        const selected = selectedNodeId === node.id;
-                        const hovered = hoverNodeId === node.id;
-                        return (
-                          <button
-                            key={node.id}
-                            type="button"
-                            onClick={() => onSelectNode(node.id)}
-                            onMouseEnter={() => onHoverNode(node.id)}
-                            onMouseLeave={() => onHoverNode(null)}
-                            onFocus={() => onHoverNode(node.id)}
-                            onBlur={() => onHoverNode(null)}
-                            className={`group flex w-full min-w-0 items-center justify-between gap-3 py-2.5 text-left transition-colors ${selected || hovered ? "text-[var(--signal)]" : "text-[var(--text)]"}`}
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-mono text-xs sm:text-sm">{node.fqdn}</span>
-                              {showIssuers && node.issuers.length > 0 && (
-                                <span className="mt-1 block truncate text-[10px] text-[var(--text-dim)]">
-                                  Issuer: {node.issuers[0]}
-                                </span>
-                              )}
-                              {showLabels !== "none" && !compact && (
-                                <span className="mt-1 block text-[10px] text-[var(--text-dim)]">
-                                  {statusLabel(node)}
-                                </span>
-                              )}
-                            </span>
-                            <span className="shrink-0 text-right">
-                              <span className="block font-mono text-xs text-[var(--text-dim)]">{node.first_seen_year}</span>
-                              <span className="mt-1 block text-[10px] text-[var(--text-dim)]">{node.cert_count} cert{node.cert_count === 1 ? "" : "s"}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {group.nodes.length > limit && (
-                    <button
-                      type="button"
-                      onClick={() => toggleExpanded(group.key)}
-                      className="mt-2 text-xs text-[var(--signal)] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--signal)]"
-                    >
-                      {expanded ? "Show fewer" : `Show all ${group.nodes.length}`}
-                    </button>
-                  )}
-                </section>
-              );
-            })}
-          </div>
         </div>
       )}
     </div>

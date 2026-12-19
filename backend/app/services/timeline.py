@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 from ..cache import cache_store
 from ..errors import ApiError
@@ -12,6 +12,7 @@ from ..models import (
     ForgottenPage,
     ForgottenPageCurrent,
     PageState,
+    RedirectHop,
     Snapshot,
     TimelineResponse,
     TimelineStats,
@@ -213,52 +214,143 @@ def _score_path(path: str, first_seen_year: int, current_year: int) -> int:
     return score
 
 
-async def _check_page_liveness(url: str, allowed_host: str) -> ForgottenPageCurrent:
+_MAX_PATH_REDIRECT_HOPS = 4
+
+
+async def _check_page_liveness(
+    url: str,
+    allowed_host: str,
+    *,
+    fetch_fn=safe_fetch,
+) -> ForgottenPageCurrent:
     checked_at = datetime.now(UTC).isoformat()
+    current_url = url
+    visited: set[str] = {current_url}
+    redirect_chain: list[RedirectHop] = []
+
     try:
-        res = await safe_fetch(
-            url,
-            method="HEAD",
-            allowed_host=allowed_host,
-            allow_cross_host_redirects=False,
-            stream_only=True,
-            timeout_s=6.0,
-            max_hops=0,
-        )
-        if res.status in (403, 405, 501):
-            res = await safe_fetch(
-                url,
-                method="GET",
+        for _ in range(_MAX_PATH_REDIRECT_HOPS + 1):
+            res = await fetch_fn(
+                current_url,
+                method="HEAD",
                 allowed_host=allowed_host,
                 allow_cross_host_redirects=False,
                 stream_only=True,
                 timeout_s=6.0,
                 max_hops=0,
             )
-        state: PageState
-        location: str | None = None
-        if res.status == 200:
-            state = "alive"
-        elif res.status in (301, 302, 303, 307, 308):
-            state = "redirected"
-            location = res.headers.get("location")
-        elif res.status in (404, 410):
-            state = "gone"
-        elif res.status in (401, 403, 429):
-            state = "blocked"
-        else:
-            state = "error"
+            if res.status in (403, 405, 501):
+                res = await fetch_fn(
+                    current_url,
+                    method="GET",
+                    allowed_host=allowed_host,
+                    allow_cross_host_redirects=False,
+                    stream_only=True,
+                    timeout_s=6.0,
+                    max_hops=0,
+                )
+
+            if res.status in (301, 302, 303, 307, 308):
+                raw_location = res.headers.get("location")
+                redirect_chain.append(RedirectHop(url=current_url, status=res.status))
+                if not raw_location:
+                    return ForgottenPageCurrent(
+                        state="redirected",
+                        status=res.status,
+                        location=None,
+                        final_url=None,
+                        redirect_chain=redirect_chain,
+                        chain_complete=False,
+                        incomplete_reason="Redirect response omitted a Location header.",
+                        checked_at=checked_at,
+                    )
+
+                next_url = urljoin(current_url, raw_location.strip())
+                parsed_next = urlsplit(next_url)
+                next_host = (parsed_next.hostname or "").lower().rstrip(".")
+                same_domain = (
+                    parsed_next.scheme.lower() in ("http", "https")
+                    and bool(next_host)
+                    and (next_host == allowed_host or next_host.endswith(f".{allowed_host}"))
+                )
+                if not same_domain:
+                    return ForgottenPageCurrent(
+                        state="redirected",
+                        status=res.status,
+                        location=next_url,
+                        final_url=None,
+                        redirect_chain=redirect_chain,
+                        chain_complete=False,
+                        incomplete_reason="Redirect leaves the target domain; external destination was not probed.",
+                        checked_at=checked_at,
+                    )
+                if next_url in visited:
+                    return ForgottenPageCurrent(
+                        state="redirected",
+                        status=res.status,
+                        location=next_url,
+                        final_url=None,
+                        redirect_chain=redirect_chain,
+                        chain_complete=False,
+                        incomplete_reason="Redirect loop detected within target domain.",
+                        checked_at=checked_at,
+                    )
+                if len(redirect_chain) >= _MAX_PATH_REDIRECT_HOPS:
+                    return ForgottenPageCurrent(
+                        state="redirected",
+                        status=res.status,
+                        location=next_url,
+                        final_url=None,
+                        redirect_chain=redirect_chain,
+                        chain_complete=False,
+                        incomplete_reason=f"Stopped after {_MAX_PATH_REDIRECT_HOPS} redirect hops.",
+                        checked_at=checked_at,
+                    )
+                visited.add(next_url)
+                current_url = next_url
+                continue
+
+            state: PageState
+            location: str | None = current_url if redirect_chain else None
+            if res.status == 200:
+                state = "redirected" if redirect_chain else "alive"
+            elif res.status in (404, 410):
+                state = "gone"
+            elif res.status in (401, 403, 429):
+                state = "blocked"
+            else:
+                state = "error"
+
+            return ForgottenPageCurrent(
+                state=state,
+                status=res.status,
+                location=location,
+                final_url=current_url,
+                redirect_chain=redirect_chain,
+                chain_complete=True,
+                incomplete_reason=None,
+                checked_at=checked_at,
+            )
+
         return ForgottenPageCurrent(
-            state=state,
-            status=res.status,
-            location=location,
+            state="redirected",
+            status=redirect_chain[-1].status if redirect_chain else None,
+            location=current_url,
+            final_url=None,
+            redirect_chain=redirect_chain,
+            chain_complete=False,
+            incomplete_reason=f"Stopped after {_MAX_PATH_REDIRECT_HOPS} redirect hops.",
             checked_at=checked_at,
         )
     except Exception:
         return ForgottenPageCurrent(
-            state="error",
-            status=None,
-            location=None,
+            state="redirected" if redirect_chain else "error",
+            status=redirect_chain[-1].status if redirect_chain else None,
+            location=current_url if redirect_chain else None,
+            final_url=None,
+            redirect_chain=redirect_chain,
+            chain_complete=False if redirect_chain else True,
+            incomplete_reason="Redirect chain could not be checked further." if redirect_chain else None,
             checked_at=checked_at,
         )
 

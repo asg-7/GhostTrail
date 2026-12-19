@@ -319,7 +319,7 @@ export function CompareShell({ initialA, initialB, initialYearParam }: CompareSh
 
                   {scan.certs.isPending ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
-                      <span className="h-4 w-4 rounded-full bg-[var(--bucket-root)] shadow-[0_0_14px_var(--signal)]" />
+                      <span className="h-3 w-3 rounded-full bg-[var(--signal)]" aria-hidden="true" />
                       <p className="text-xs text-[var(--text-dim)]">Reading certificates for {host}…</p>
                     </div>
                   ) : scan.certs.error ? (

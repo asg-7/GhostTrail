@@ -123,6 +123,24 @@ export function NodeDrawer({ node, onClose }: NodeDrawerProps) {
           <dt className="text-[var(--text-dim)]">DNS status</dt>
           <dd className="font-mono text-[var(--text)]">{dnsLabel}</dd>
         </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--text-dim)]">Relationship</dt>
+          <dd className="font-mono text-[var(--text)]">
+            {node.parent ? `Child of ${node.parent}` : "Origin domain"}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--text-dim)]">Provenance</dt>
+          <dd className="text-right text-[var(--text)]">
+            {node.evidence_origin === "descendant_inferred"
+              ? "Inferred from descendant certs"
+              : node.evidence_origin === "none"
+                ? "No direct certificate observed"
+                : node.evidence_origin === "direct"
+                  ? "Direct certificate observation"
+                  : "Unknown (legacy cache)"}
+          </dd>
+        </div>
         {node.has_wildcard_cert && (
           <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text-dim)]">
             A wildcard certificate (<span className="font-mono">*.{node.fqdn}</span>) has been

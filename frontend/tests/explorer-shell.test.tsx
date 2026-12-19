@@ -17,11 +17,11 @@ describe("LandingPage & StackPills", () => {
         <LandingPage />
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("heading", { name: /Websites change\.\s*The record remains\./ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Trace the history\s*behind a domain\./ })).toBeInTheDocument();
     expect(
-      screen.getByText("Follow the public evidence behind a domain: the hostnames its certificates revealed, the pages the Internet Archive preserved, and what still responds today."),
+      screen.getByText(/Explore archived pages, historical paths, redirect chains and the public certificate footprint/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Trace domain" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Trace domain" }).length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders StackPills error and unreachable states independently", () => {

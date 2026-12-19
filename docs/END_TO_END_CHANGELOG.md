@@ -269,10 +269,14 @@ GhostTrail is ready to present only when all of the following are true:
 - **PR:** #1 remains open as a draft on `design/ghosttrail-editorial-redesign` for review prior to merge and deployment.
 
 
-### Additional implementation notes
+## 10. Product D Rebuild Change Register (19 December 2026)
 
-- Wayback snapshot and historical-path CDX requests now run concurrently; a regression test uses a synchronization barrier to prove both have started before either resolves.
-- Compare bars report loading or unavailable per domain instead of displaying an artificial zero while one source is pending or failed.
-- The landing page was expanded into distinct evidence, footprint, timeline, archive, comparison and limits sections without fabricated sample metrics.
-- The force-graph packages were removed from both package.json and the pruned package-lock dependency tree. The lockfile dependency roots were checked against the manifest; npm install/build remains unexecuted.
-- The Superdesign CLI preflight was attempted with npx but timed out because the package registry could not be reached in this environment. The design references informed the manual implementation; the CLI itself was not run.
+| Item | Status | Files | Tests & Browser QA | Notes |
+|---|---|---|---|---|
+| **Backend Redirect Chain (`max_hops=4`)** | Verified | `backend/app/models.py`, `backend/app/services/timeline.py`, `backend/tests/test_timeline.py` | `pytest`: `165` passed | Traces same-domain hops safely (`final_url`, `redirect_chain`, `chain_complete`, `incomplete_reason`); stops without probing cross-domain targets. |
+| **Obsidian Palette & Editorial Type** | Verified | `frontend/src/app/layout.tsx`, `frontend/src/app/globals.css`, `frontend/src/lib/colors.ts` | `eslint .` (`0` errors), `tsc --noEmit` (`0`), `next build` | Near-black `#030305` surface hierarchy, `Instrument Serif` display, `Plus Jakarta Sans` UI, `JetBrains Mono` technical readouts with `tabular-nums slashed-zero`. |
+| **Scroll-Driven Landing Experience** | Verified | `frontend/src/app/page.tsx`, `frontend/src/components/landing/ScrollFieldCanvas.tsx`, `frontend/tests/explorer-shell.test.tsx` | `vitest run` (`16` passed), Chromium `375px` & `1280px` screenshots | 5-formation lerped particle backdrop (`Crimson → Violet → Blue-white → Cyan → Teal`), `prefers-reduced-motion` static fallback, offscreen `IntersectionObserver` pause. |
+| **Obsidian Brain Footprint Restoration** | Verified | `frontend/src/components/explorer/FootprintGraph.tsx`, `frontend/src/components/explorer/NodeDrawer.tsx` | Chromium E2E (`6` passed), `1280px` & `375px` visual check | Deterministic 5-cluster anatomical Canvas layout (`O(N)` zero jitter), curved parent/hub pathways, cluster focus, pan/zoom/reset, provenance drawer & Table toggle. |
+| **Ready-When-Selected Archive & Cache** | Verified | `frontend/src/lib/archiveCache.ts`, `frontend/src/components/explorer/TimePreview.tsx`, `frontend/tests/sprint-b.test.tsx` | `vitest run`, Chromium E2E | Persistent single `<iframe>`, immediate display without second click barrier, 24-entry LRU session cache (`Cached` indicator), bounded adjacent `<link rel="prefetch">` (max `2`). |
+| **Historical Paths & Redirect Inspector** | Verified | `frontend/src/components/explorer/GraveyardEntry.tsx`, `frontend/src/components/explorer/ExplorerShell.tsx`, `frontend/src/lib/types.ts`, `frontend/tests/sprint-c.test.tsx` | `vitest run`, Chromium E2E | Expandable route trace displaying ordered hops, resolved URL, incomplete chain notices, copy URL and heuristic basis. |
+| **Multi-Viewport & Accessibility QA** | Verified | All routes (`/`, `/d/swiggy.com`, `/compare`, `/about`) | Headless Chromium at `375px`, `768px`, `1280px`, `1920px` | Zero horizontal overflow (`scrollWidth === innerWidth` across all 16 checks), Escape closes modals cleanly, screenshots visually inspected. |

@@ -5,24 +5,26 @@ import type { Bucket, NonRootBucket } from "./types";
  * Must stay 1:1 with the CSS custom properties in src/app/globals.css.
  */
 export const TOKENS = {
-  bg: "#07080C",
-  surface: "#0E1117",
-  surface2: "#151A23",
-  border: "#232A36",
-  text: "#E6E9EF",
-  textDim: "#9AA4B5",
+  bg: "#030305",
+  surface: "#090B0F",
+  surface2: "#11141B",
+  border: "#1E2430",
+  text: "#F2EFE9",
+  textDim: "#9BA5B2",
   signal: "#22D3EE",
   relic: "#D6B27A",
-  danger: "#F87171",
+  teal: "#2DD4BF",
+  crimson: "#E12D4B",
+  danger: "#E12D4B",
   warn: "#FBBF24",
-  linkColor: "rgba(148, 163, 184, 0.18)",
+  linkColor: "rgba(148, 163, 184, 0.20)",
   issuerColor: "#64748B",
 } as const;
 
 export const BUCKET_COLORS: Record<Bucket, string> = {
-  root: "#FFFFFF",
-  customer: "#4ADE80",
-  internal: "#FB923C", // Updated from amber to orange per Final Sprint PRD
+  root: "#F2EFE9",
+  customer: "#2DD4BF",
+  internal: "#FB923C",
   infra: "#60A5FA",
   ghost: "#C4B5FD", // Reserved exclusively for Ghost / Legacy
   other: "#94A3B8",

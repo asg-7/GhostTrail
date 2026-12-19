@@ -4,21 +4,21 @@
 
 ```text
 Browser (Next.js App Router on Vercel)
-  ├── /                         Editorial landing page (search-first, no demo records)
+  ├── /                         Editorial landing page + ScrollFieldCanvas formation sequence
   ├── /d/[domain]               Explorer
-  │     ├── one responsive timeline controller
-  │     ├── deterministic category-organised footprint map / table
-  │     ├── demand-loaded single Wayback replay iframe
-  │     └── Historical paths index
-  ├── /compare                  Shared year axis, chart, two footprint maps and archive previews
+  │     ├── one responsive timeline controller + bounded LRU ArchiveCache (max 24 entries)
+  │     ├── Obsidian Brain deterministic neural/cluster canvas + sortable Table view
+  │     ├── ready-when-selected single persistent Wayback replay iframe + adjacent prefetch (max 2)
+  │     └── Historical paths & ordered redirect-chain inspector
+  ├── /compare                  Shared year axis, chart, two Obsidian Brains and archive previews
   ├── /about                    Methodology, sources and limitations
   └── /d/[domain]/opengraph-image  Cache-only share image
         │
         │ Direct CORS GET (no Vercel API proxy)
         ▼
-FastAPI API (Render)
+FastAPI API (Vercel / Render)
   ├── /api/certs     ──► crt.sh / Certspotter ──► optional DNS liveness
-  ├── /api/timeline  ──► Wayback CDX ──► capped historical-path liveness checks
+  ├── /api/timeline  ──► Wayback CDX ──► capped historical-path & same-domain redirect checks
   ├── /api/headers   ──► safe_fetch public header inspection
   ├── /api/summary   ──► cache-only aggregate for OG images
   └── /api/health    ──► health + optional Supabase connectivity probe
@@ -29,10 +29,11 @@ FastAPI API (Render)
 
 ## Frontend behaviour
 
-- Certificate, timeline and header data are fetched independently with React Query.
+- Certificate, timeline and header data are fetched independently with React Query and timed client-side (`useScan`).
 - The explorer mounts one responsive TimelineBar controller so playback and live announcements are not duplicated.
-- The footprint map uses stable category groups rather than a force simulation. It caps the first visible names per group and reveals more on demand; table mode retains access to the loaded result set.
-- Wayback replay is not loaded on initial explorer render. The user requests a replay explicitly, and the preview mounts one sandboxed iframe. Automatic neighbour replay prefetch is disabled.
+- The Obsidian Brain (`FootprintGraph`) renders a deterministic five-cluster spatial constellation on HTML5 Canvas with curved parent/hub relationships, pan/zoom/reset, cluster focus isolation, hover provenance preview and full Table fallback—with zero continuous physics jitter.
+- `TimePreview` reuses a single persistent sandboxed iframe and renders immediately once a snapshot is selected, using `archiveCache` (bounded 24-entry LRU) and bounded adjacent `<link rel="prefetch">` hints (max 2) so revisiting dates avoids redundant reloads.
+- `GraveyardEntry` includes an expandable Path & Redirect Inspector displaying ordered same-domain redirect hops, `final_url`, `chain_complete` boundary notes and heuristic basis.
 - The selected year is reflected in the explorer URL and in share-card output.
 - Modal/drawer surfaces share Escape handling, focus containment and focus restoration.
 

@@ -91,6 +91,17 @@ export interface Snapshot {
 
 export type PageState = "alive" | "redirected" | "gone" | "blocked" | "error";
 
+export interface ForgottenPageCurrent {
+  state: PageState;
+  status: number | null;
+  location: string | null;
+  final_url?: string | null;
+  redirect_chain?: { url: string; status: number }[];
+  chain_complete?: boolean;
+  incomplete_reason?: string | null;
+  checked_at: string;
+}
+
 export interface ForgottenPage {
   path: string;
   url: string;
@@ -101,12 +112,7 @@ export interface ForgottenPage {
   replay_url: string;
   score: number;
   score_reasons?: string[];
-  current: {
-    state: PageState;
-    status: number | null;
-    location: string | null;
-    checked_at: string;
-  } | null;
+  current: ForgottenPageCurrent | null;
 }
 
 export interface TimelineResponse {

@@ -6,7 +6,8 @@ import respx
 from app.cache import cache_store
 from app.domain import normalize_domain
 from app.models import DomainInfo, ForgottenPageCurrent
-from app.services.timeline import build_timeline_response
+from app.netsafe import SafeFetchResult
+from app.services.timeline import _check_page_liveness, build_timeline_response
 from app.sources.wayback import query_cdx
 
 
@@ -151,3 +152,69 @@ async def test_wayback_snapshot_and_path_queries_start_concurrently():
     assert cache_miss is True
     assert targets == {"www.example.com", "www.example.com/*"}
     assert [snapshot.year for snapshot in response.snapshots] == [2020]
+
+
+@pytest.mark.asyncio
+async def test_check_page_liveness_traces_same_domain_chain_and_marks_cross_host_incomplete():
+    async def fake_same_domain_fetch(url: str, **_kwargs):
+        if url == "https://swiggy.com/old-jobs":
+            return SafeFetchResult(
+                final_url=url,
+                status=301,
+                http_version="HTTP/2",
+                headers={"location": "/careers"},
+                redirect_chain=[],
+                response_ms=20,
+            )
+        if url == "https://swiggy.com/careers":
+            return SafeFetchResult(
+                final_url=url,
+                status=302,
+                http_version="HTTP/2",
+                headers={"location": "https://careers.swiggy.com/openings"},
+                redirect_chain=[],
+                response_ms=20,
+            )
+        return SafeFetchResult(
+            final_url=url,
+            status=200,
+            http_version="HTTP/2",
+            headers={},
+            redirect_chain=[],
+            response_ms=20,
+        )
+
+    complete = await _check_page_liveness(
+        "https://swiggy.com/old-jobs",
+        "swiggy.com",
+        fetch_fn=fake_same_domain_fetch,
+    )
+    assert complete.state == "redirected"
+    assert complete.status == 200
+    assert complete.chain_complete is True
+    assert complete.final_url == "https://careers.swiggy.com/openings"
+    assert [(h.url, h.status) for h in complete.redirect_chain] == [
+        ("https://swiggy.com/old-jobs", 301),
+        ("https://swiggy.com/careers", 302),
+    ]
+
+    async def fake_external_fetch(url: str, **_kwargs):
+        return SafeFetchResult(
+            final_url=url,
+            status=301,
+            http_version="HTTP/2",
+            headers={"location": "https://external.example/landing"},
+            redirect_chain=[],
+            response_ms=15,
+        )
+
+    external = await _check_page_liveness(
+        "https://swiggy.com/partner",
+        "swiggy.com",
+        fetch_fn=fake_external_fetch,
+    )
+    assert external.state == "redirected"
+    assert external.chain_complete is False
+    assert external.location == "https://external.example/landing"
+    assert external.final_url is None
+    assert "leaves the target domain" in (external.incomplete_reason or "")

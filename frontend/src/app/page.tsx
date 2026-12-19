@@ -1,232 +1,226 @@
 import Link from "next/link";
 import { SearchBar } from "@/components/search/SearchBar";
+import { ScrollFieldCanvas } from "@/components/landing/ScrollFieldCanvas";
 
 const QUICK_STARTS = ["github.com", "vercel.com", "wikipedia.org"];
 
 export default function LandingPage() {
   return (
-    <div className="gt2-home">
-      <header className="gt2-header">
-        <Link href="/" className="gt2-wordmark" aria-label="GhostTrail home">
-          <span className="gt2-mark" aria-hidden="true">G</span>
-          <span>GhostTrail</span>
-        </Link>
-        <nav aria-label="Primary navigation" className="gt2-nav">
-          <Link href="/compare">Compare</Link>
-          <Link href="/about">Methodology</Link>
-          <a href="#trace" className="gt2-nav-cta">Trace a domain</a>
-        </nav>
-      </header>
+    <div className="gt2-home relative">
+      <ScrollFieldCanvas />
 
-      <main>
-        <section className="gt2-hero" id="trace">
-          <div className="gt2-hero-copy">
-            <p className="gt2-eyebrow">A field guide to the public web</p>
-            <h1>Websites change.<br /><em>The record remains.</em></h1>
-            <p className="gt2-intro">
-              Follow the public evidence behind a domain: the hostnames its certificates revealed,
-              the pages the Internet Archive preserved, and what still responds today.
-            </p>
+      <div className="relative z-10">
+        <header className="gt2-header">
+          <Link href="/" className="gt2-wordmark" aria-label="GhostTrail home">
+            <span className="gt2-mark" aria-hidden="true">G</span>
+            <span>GhostTrail</span>
+          </Link>
+          <nav aria-label="Primary navigation" className="gt2-nav">
+            <Link href="/compare">Compare</Link>
+            <Link href="/about">Methodology</Link>
+            <a href="#trace" className="gt2-nav-cta">Trace a domain</a>
+          </nav>
+        </header>
 
-            <div className="gt2-search">
-              <p className="gt2-search-label">ENTER A PUBLIC DOMAIN</p>
-              <SearchBar
-                autoFocusDesktop
-                placeholder="example.com"
-                buttonLabel="Trace domain"
-                ariaLabel="Enter a public domain to trace"
-              />
-              <div className="gt2-quick-starts">
-                <span>Try a domain</span>
-                {QUICK_STARTS.map((domain) => (
-                  <Link key={domain} href={`/d/${domain}`}>{domain}</Link>
-                ))}
+        <main>
+          <section className="gt2-hero" id="trace">
+            <div className="gt2-hero-copy">
+              <h1>
+                Trace the history<br />
+                <em>behind a domain.</em>
+              </h1>
+              <p className="gt2-intro">
+                Explore archived pages, historical paths, redirect chains and the public certificate
+                footprint connecting a website to its past.
+              </p>
+
+              <div className="gt2-search">
+                <p className="gt2-search-label">Enter a public domain</p>
+                <SearchBar
+                  autoFocusDesktop
+                  placeholder="wikipedia.org"
+                  buttonLabel="Trace domain"
+                  ariaLabel="Enter a public domain to trace"
+                />
+                <div className="gt2-quick-starts">
+                  <span>Try</span>
+                  {QUICK_STARTS.map((domain) => (
+                    <Link key={domain} href={`/d/${domain}`}>{domain}</Link>
+                  ))}
+                </div>
               </div>
+
+              <p className="gt2-assurance">
+                Public records only. No port scanning, brute-forcing or private endpoints.
+              </p>
             </div>
 
-            <p className="gt2-assurance">
-              Public records only. No port scanning, brute-forcing or private endpoints.
-            </p>
-          </div>
+            <aside className="gt2-ledger" aria-labelledby="gt2-ledger-title">
+              <div className="gt2-ledger-heading">
+                <div>
+                  <h2 id="gt2-ledger-title">Three records.<br />One history.</h2>
+                </div>
+              </div>
+              <ol className="gt2-ledger-list">
+                <li>
+                  <div>
+                    <h3>Certificate transparency</h3>
+                    <p>Public hostnames, issuers and the earliest certificate date observed for each name.</p>
+                    <small>crt.sh · Certspotter</small>
+                  </div>
+                </li>
+                <li>
+                  <div>
+                    <h3>Archived pages &amp; paths</h3>
+                    <p>Homepage captures and historical HTML URLs preserved by the Internet Archive.</p>
+                    <small>Wayback Machine CDX</small>
+                  </div>
+                </li>
+                <li>
+                  <div>
+                    <h3>Present-day redirects &amp; DNS</h3>
+                    <p>Public DNS answers, stack headers and traced same-domain redirect hops.</p>
+                    <small>Public DNS · Ordinary HTTP</small>
+                  </div>
+                </li>
+              </ol>
+              <p className="gt2-ledger-foot">
+                GhostTrail connects these public records without actively probing private endpoints.
+              </p>
+            </aside>
+          </section>
 
-          <aside className="gt2-ledger" aria-labelledby="gt2-ledger-title">
-            <div className="gt2-ledger-heading">
+          <section className="gt2-reading" id="how-it-works">
+            <div className="gt2-reading-heading">
+              <h2>Past, present,<br />and the paths in between.</h2>
+            </div>
+            <div className="gt2-reading-rows">
+              <article>
+                <span>Obsidian Brain</span>
+                <h3>See the public infrastructure map</h3>
+                <p>
+                  Inspect hostnames grouped by role—customer-facing, infrastructure, staging and
+                  non-resolving legacy names—connected directly to the origin domain.
+                </p>
+              </article>
+              <article>
+                <span>Time preview</span>
+                <h3>Scrub across preserved captures</h3>
+                <p>
+                  Move across years with one persistent timeline. Adjacent metadata is prepared
+                  ahead of time so revisiting earlier snapshots stays immediate.
+                </p>
+              </article>
+              <article>
+                <span>Redirect chains</span>
+                <h3>Follow what happened to old URLs</h3>
+                <p>
+                  Inspect historical paths alongside ordered same-domain redirect hops, final
+                  destinations and explicit notes when a boundary stops tracing.
+                </p>
+              </article>
+            </div>
+          </section>
+
+          <section className="gt2-detail-section gt2-footprint-section">
+            <div className="gt2-detail-copy">
+              <h2>The Obsidian Brain.<br /><em>Structure without chaos.</em></h2>
+              <p>
+                Every subdomain rests in a deterministic cluster around the root domain rather than
+                drifting on a jittering physics simulation. Select any node to inspect direct versus
+                descendant-inferred evidence, or switch to Table view anytime.
+              </p>
+              <p className="gt2-detail-note">
+                First observed means earliest certificate found in public logs—not when the domain or
+                hostname was created.
+              </p>
+            </div>
+            <div className="gt2-evidence-list" aria-label="Obsidian Brain live trace examples">
               <div>
-                <p>THE EVIDENCE</p>
-                <h2 id="gt2-ledger-title">Three records.<br />One history.</h2>
+                <div>
+                  <strong>wikipedia.org</strong>
+                  <p>Inspect historical snapshots, public infrastructure nodes and current headers.</p>
+                </div>
+                <Link href="/d/wikipedia.org" className="gt2-inline-link">Open trace</Link>
+              </div>
+              <div>
+                <div>
+                  <strong>github.com</strong>
+                  <p>Compare direct root records against customer-facing and legacy host clusters.</p>
+                </div>
+                <Link href="/d/github.com" className="gt2-inline-link">Open trace</Link>
+              </div>
+              <div>
+                <div>
+                  <strong>github.com vs vercel.com</strong>
+                  <p>Place two public domains on the same year axis side by side.</p>
+                </div>
+                <Link href="/compare?a=github.com&b=vercel.com" className="gt2-inline-link">
+                  Compare
+                </Link>
               </div>
             </div>
-            <ol className="gt2-ledger-list">
-              <li>
-                <div>
-                  <h3>Certificate transparency</h3>
-                  <p>Public hostnames and the first certificates observed for them.</p>
-                  <small>crt.sh · Certspotter</small>
-                </div>
-              </li>
-              <li>
-                <div>
-                  <h3>Archived pages</h3>
-                  <p>Homepage snapshots and historical paths preserved by the Internet Archive.</p>
-                  <small>Wayback Machine</small>
-                </div>
-              </li>
-              <li>
-                <div>
-                  <h3>Present-day responses</h3>
-                  <p>Public DNS answers and limited ordinary HTTP checks.</p>
-                  <small>DNS · HTTP headers</small>
-                </div>
-              </li>
-            </ol>
-            <p className="gt2-ledger-foot">GhostTrail connects these records without actively scanning a target.</p>
-          </aside>
-        </section>
+          </section>
 
-        <section className="gt2-reading" id="how-it-works">
-          <div className="gt2-reading-heading">
-            <p className="gt2-eyebrow">How to read a domain</p>
-            <h2>Past, present,<br />and the names in between.</h2>
-          </div>
-          <div className="gt2-reading-rows">
-            <article>
-              <span>INFRASTRUCTURE</span>
-              <h3>What names appeared?</h3>
-              <p>Explore public hostnames found in certificate logs. Follow their hierarchy and see which names still resolve.</p>
-            </article>
-            <article>
-              <span>HISTORY</span>
-              <h3>What did the site preserve?</h3>
-              <p>Move through archived homepages and inspect paths that appeared in historical captures.</p>
-            </article>
-            <article>
-              <span>COMPARISON</span>
-              <h3>How does it compare?</h3>
-              <p>Place two public domains on the same timeline and compare their certificate footprints and archived histories.</p>
-            </article>
-          </div>
-        </section>
+          <section className="gt2-boundary-section">
+            <div>
+              <h2>Useful signals.<br />Honest limits.</h2>
+            </div>
+            <div className="gt2-boundary-columns">
+              <article>
+                <h3>What the record shows</h3>
+                <p>
+                  Public TLS certificate hostnames, Wayback homepage captures, historical URL status
+                  checks, same-domain redirect hops and selected public HTTP headers.
+                </p>
+              </article>
+              <article>
+                <h3>What it never guesses</h3>
+                <p>
+                  Private endpoints, unlogged wildcard hostnames, creation dates prior to public CT
+                  adoption, or external destinations beyond a domain boundary.
+                </p>
+              </article>
+            </div>
+          </section>
 
-        <section className="gt2-explanation">
+          <section className="gt2-closing">
+            <div>
+              <h2>Read the trail.<br /><em>Respect the boundary.</em></h2>
+              <p>
+                Start a trace or read the full methodology on source provenance, caching and
+                heuristic path ordering.
+              </p>
+              <div className="gt2-search mt-6">
+                <SearchBar
+                  placeholder="wikipedia.org"
+                  buttonLabel="Trace domain"
+                  ariaLabel="Trace another public domain"
+                />
+              </div>
+            </div>
+            <div className="gt2-closing-links">
+              <Link href="/about">Read the methodology</Link>
+              <Link href="/compare?a=github.com&b=vercel.com">Compare two domains</Link>
+            </div>
+          </section>
+        </main>
+
+        <footer className="gt2-footer">
+          <Link href="/" className="gt2-wordmark">
+            <span className="gt2-mark" aria-hidden="true">G</span>
+            <span>GhostTrail</span>
+          </Link>
+          <p>Digital archaeology from public records.</p>
           <div>
-            <p className="gt2-eyebrow">Start with the evidence</p>
-            <h2>A public trail is not a complete inventory.</h2>
+            <Link href="/compare">Compare</Link>
+            <Link href="/about">Methodology</Link>
+            <a href="https://github.com/asg-7/GhostTrail" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
           </div>
-          <p>
-            Certificate logs reveal names that appeared in public certificates. Web archives preserve
-            pages that were captured. DNS and ordinary HTTP checks show what responds now. Together
-            they form a useful trail—but none of those records tells the whole story on its own.
-          </p>
-        </section>
-
-        <section className="gt2-detail-section gt2-footprint-section">
-          <div className="gt2-detail-copy">
-            <p className="gt2-eyebrow">Certificate transparency</p>
-            <h2>See the names behind a domain.</h2>
-            <p>
-              Certificates can reveal public hostnames that are easy to miss when looking only at a
-              website&apos;s homepage. GhostTrail groups those names by likely role and lets you inspect
-              each hostname&apos;s first observed certificate, issuer and current DNS response.
-            </p>
-            <p className="gt2-detail-note">
-              First observed means first found in the available certificate records—not the date
-              the hostname was created.
-            </p>
-          </div>
-          <div className="gt2-evidence-list" aria-label="Certificate evidence fields">
-            <div><div><strong>Hostname</strong><p>The public name included in a certificate.</p></div></div>
-            <div><div><strong>First certificate seen</strong><p>The earliest matching record found by the sources.</p></div></div>
-            <div><div><strong>Current DNS response</strong><p>Whether the name resolves during the check.</p></div></div>
-          </div>
-        </section>
-
-        <section className="gt2-detail-section gt2-timeline-section">
-          <div className="gt2-timeline-heading">
-            <p className="gt2-eyebrow">A shared timeline</p>
-            <h2>Move through the evidence as it appeared.</h2>
-            <p>
-              Step through years to see certificate names accumulate and choose an archived
-              homepage capture from the same period. The year in the URL and share card follows
-              the year you selected.
-            </p>
-          </div>
-          <div className="gt2-timeline-rail" aria-label="Timeline evidence types">
-            <div><span className="gt2-rail-dot gt2-rail-live" /><strong>Certificate record</strong><small>First observed</small></div>
-            <div><span className="gt2-rail-dot gt2-rail-archive" /><strong>Wayback capture</strong><small>Archived snapshot</small></div>
-            <div><span className="gt2-rail-dot gt2-rail-current" /><strong>Current check</strong><small>Present-day response</small></div>
-          </div>
-        </section>
-
-        <section className="gt2-detail-section gt2-archive-section">
-          <div className="gt2-archive-heading">
-            <p className="gt2-eyebrow">Historical paths</p>
-            <h2>The homepage is not the whole archive.</h2>
-            <p>
-              A site may change its structure while individual pages remain in the Wayback record.
-              GhostTrail lists archived paths separately, so you can inspect the capture and see
-              whether that exact path responds today.
-            </p>
-            <Link href="/about">How archive checks work</Link>
-          </div>
-          <div className="gt2-archive-index" aria-label="Historical path fields">
-            <div><span>PATH</span><span>The exact archived URL path</span></div>
-            <div><span>FIRST CAPTURE</span><span>Earliest observed Wayback date</span></div>
-            <div><span>CURRENT STATE</span><span>One limited public HTTP check</span></div>
-            <div><span>ACTION</span><span>Preview the capture or open Wayback</span></div>
-          </div>
-        </section>
-
-        <section className="gt2-compare-section">
-          <div>
-            <p className="gt2-eyebrow">Compare two domains</p>
-            <h2>Put two histories on the same axis.</h2>
-            <p>
-              Compare certificate footprints, when public hostnames first appeared, and the
-              archived homepages that remain available. Both domains share one year selector.
-            </p>
-          </div>
-          <Link href="/compare">Open domain comparison</Link>
-        </section>
-
-        <section className="gt2-boundary-section">
-          <div>
-            <p className="gt2-eyebrow">Read the evidence carefully</p>
-            <h2>Useful signals.<br />Honest limits.</h2>
-          </div>
-          <div className="gt2-boundary-columns">
-            <article>
-              <h3>What the trail can show</h3>
-              <p>Public certificate names, archived pages and captures, public DNS answers, and selected ordinary HTTP responses.</p>
-            </article>
-            <article>
-              <h3>What it cannot prove</h3>
-              <p>Every hostname a domain has ever used, the exact date a hostname was created, private services, or whether an unavailable page was intentionally removed.</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="gt2-closing">
-          <div>
-            <p className="gt2-eyebrow">Built for curiosity, not intrusion</p>
-            <h2>Read the trail.<br /><em>Respect the boundary.</em></h2>
-            <p>GhostTrail uses public Certificate Transparency records, public web archives, DNS and limited ordinary HTTP requests. It does not probe ports or brute-force hidden hosts.</p>
-          </div>
-          <div className="gt2-closing-links">
-            <Link href="/about">Read the methodology</Link>
-            <Link href="/compare?a=github.com&b=vercel.com">Compare two domains <span aria-hidden="true">↗</span></Link>
-          </div>
-        </section>
-      </main>
-
-      <footer className="gt2-footer">
-        <Link href="/" className="gt2-wordmark"><span className="gt2-mark" aria-hidden="true">G</span><span>GhostTrail</span></Link>
-        <p>Digital archaeology from public records.</p>
-        <div>
-          <Link href="/compare">Compare</Link>
-          <Link href="/about">Methodology</Link>
-          <a href="https://github.com/asg-7/GhostTrail" target="_blank" rel="noreferrer">GitHub</a>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

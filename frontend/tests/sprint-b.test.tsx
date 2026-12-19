@@ -4,6 +4,7 @@ import { TimelineBar } from "@/components/explorer/TimelineBar";
 import { NodeDrawer } from "@/components/explorer/NodeDrawer";
 import { TimePreview } from "@/components/explorer/TimePreview";
 import { NodeTable } from "@/components/explorer/NodeTable";
+import { archiveCache } from "@/lib/archiveCache";
 import type { CertNode, Snapshot } from "@/lib/types";
 
 describe("Sprint B components", () => {
@@ -63,7 +64,8 @@ describe("Sprint B components", () => {
     expect(screen.queryByRole("link", { name: /Visit live site/i })).not.toBeInTheDocument();
   });
 
-  it("TimePreview labels missing snapshot years with Relic note", () => {
+  it("TimePreview displays ready archive immediately and remembers loaded captures", () => {
+    archiveCache.clear();
     const snaps: Snapshot[] = [
       {
         year: 2015,
@@ -73,13 +75,26 @@ describe("Sprint B components", () => {
         replay_url: "https://web.archive.org/web/20150314000000if_/http://swiggy.com/",
         archive_url: "https://web.archive.org/web/20150314000000/http://swiggy.com/",
       },
+      {
+        year: 2018,
+        timestamp: "20180501000000",
+        original: "https://swiggy.com/",
+        statuscode: 200,
+        replay_url: "https://web.archive.org/web/20180501000000if_/https://swiggy.com/",
+        archive_url: "https://web.archive.org/web/20180501000000/https://swiggy.com/",
+      },
     ];
-    render(<TimePreview domain="swiggy.com" snapshots={snaps} year={2017} />);
+    const { rerender } = render(<TimePreview domain="swiggy.com" snapshots={snaps} year={2017} />);
     expect(screen.getByText(/No capture exists for 2017; showing the nearest earlier capture from 2015\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Load archived page" })).toBeInTheDocument();
-    expect(screen.queryByTitle(/Archived homepage of swiggy\.com/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Load archived page" }));
-    expect(screen.getByTitle("Archived homepage of swiggy.com in 2015")).toBeInTheDocument();
+    const iframe = screen.getByTitle("Archived homepage of swiggy.com in 2015");
+    expect(iframe).toBeInTheDocument();
+    fireEvent.load(iframe);
+    expect(archiveCache.hasLoaded(snaps[0].replay_url)).toBe(true);
+    expect(archiveCache.isPrepared(snaps[1].replay_url)).toBe(true);
+
+    rerender(<TimePreview domain="swiggy.com" snapshots={snaps} year={2018} />);
+    rerender(<TimePreview domain="swiggy.com" snapshots={snaps} year={2015} />);
+    expect(screen.getByText("Cached")).toBeInTheDocument();
   });
 
   it("NodeTable selects row via keyboard Enter", () => {

@@ -223,10 +223,15 @@ test.describe("GhostTrail E2E", () => {
     await mockApi(page);
     await page.goto("/");
     await page.getByLabel("Enter a public domain to trace").fill("swiggy.com");
-    await page.getByRole("button", { name: "Trace domain" }).click();
+    await page.locator("#trace").getByRole("button", { name: "Trace domain" }).click();
 
     await expect(page).toHaveURL(/\/d\/swiggy\.com/);
     await expect(page.getByText("Cloudflare")).toBeVisible();
+    await expect(page.getByTitle(/Archived homepage of swiggy\.com/i)).toBeVisible();
+    await expect(page.getByLabel(/Obsidian Brain footprint visualization/i)).toBeVisible();
+
+    await page.getByRole("button", { name: /Inspect route/i }).first().click();
+    await expect(page.getByText(/Path & redirect inspector/i)).toBeVisible();
 
     const slider = page.getByRole("slider", { name: "Timeline year" }).last();
     await slider.fill("2016");
@@ -290,7 +295,7 @@ test.describe("GhostTrail E2E", () => {
     });
     await page.goto("/");
     await page.getByLabel("Enter a public domain to trace").fill("192.168.1.1");
-    await page.getByRole("button", { name: "Trace domain" }).click();
+    await page.locator("#trace").getByRole("button", { name: "Trace domain" }).click();
     await expect(
       page.locator('p[role="alert"]'),
     ).toHaveText(
